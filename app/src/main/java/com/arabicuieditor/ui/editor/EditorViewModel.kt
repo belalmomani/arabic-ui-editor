@@ -270,7 +270,9 @@ class EditorViewModel(app: Application, handle: SavedStateHandle) : AndroidViewM
     /** يضيف شاشات قالب إلى المشروع (لا يمسّ الموجود) وينتقل إلى أولاها. خطوة تراجع واحدة. */
     fun addTemplate(template: com.arabicuieditor.data.model.AppTemplate) {
         val project = readyProject() ?: return
-        val added = com.arabicuieditor.data.model.Templates.build(template, project.screens) { str(it) }
+        val added = if (project.platform == com.arabicuieditor.data.model.Platforms.WINDOWS)
+            com.arabicuieditor.data.model.WindowsTemplates.build(template, project.screens) { str(it) }
+        else com.arabicuieditor.data.model.Templates.build(template, project.screens) { str(it) }
         if (added.isEmpty()) return
         edit { it.copy(screens = it.screens + added) }
         _currentScreenId.value = added.first().id

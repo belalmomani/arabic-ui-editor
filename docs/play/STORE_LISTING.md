@@ -14,6 +14,7 @@
 • اجعل التصميم تفاعليًا: تنقّل بين الشاشات، منطق بالكتل، أصوات، اتصال/واتساب/بريد/رابط/خريطة/مشاركة.
 • عاين تصميمك كنموذج تجريبي قابل للنقر.
 • صدّر الكود: Jetpack Compose، أو Android XML، أو Flutter، أو مشروع أندرويد كامل بصيغة ZIP.
+• صمّم أيضًا واجهات برامج Windows (تصميم فقط): قوالب لوحات تحكم وتسجيل دخول وإعدادات وجداول، وصدّرها بصيغة XAML (WinUI 3 أو WPF)، أو HTML وCSS، أو Flutter Desktop، لتكملها لاحقًا ببرمجتك.
 • ابنِ تطبيقك الحقيقي (اختياري) عبر حسابك في GitHub.
 • ميزة الذكاء الاصطناعي اختيارية وتعمل بمفتاحك أنت.
 
@@ -21,12 +22,12 @@
 
 - **الفئة:** أدوات (Tools) — أو «الإنتاجية»
 - **التصنيف:** تطبيق (وليس لعبة)
-- **وسوم/كلمات:** محرر واجهات، تصميم تطبيقات، عربي، Compose
+- **وسوم/كلمات:** محرر واجهات، تصميم تطبيقات، عربي، Compose، Windows UI
 
 ## نص إنجليزي (مقترح لإضافة لغة ثانية)
 - **Title:** Arabic UI Editor
 - **Short:** Design app screens in Arabic and export ready-to-use code.
-- **Full:** A mobile Arabic-first (RTL) UI designer. Drag-and-drop elements, start from templates, auto-generate an app skeleton, add interactions, preview, and export Jetpack Compose, Android XML, Flutter, or a full Android project ZIP. Optional GitHub build and optional AI assistance with your own API key. Your projects stay on your device and no account is needed. Free, ad-supported.
+- **Full:** A mobile Arabic-first (RTL) UI designer. Drag-and-drop elements, start from templates, auto-generate an app skeleton, add interactions, preview, and export Jetpack Compose, Android XML, Flutter, or a full Android project ZIP. Also design Windows desktop UIs (design only, not complete apps) and export them as XAML (WinUI 3 / WPF), HTML + CSS, or Flutter Desktop. Optional GitHub build and optional AI assistance with your own API key. Your projects stay on your device and no account is needed. Free, ad-supported.
 
 ## الأصول الرسومية
 - أيقونة 512×512: `docs/play/assets/icon-512.png` (يجب رفعها كما هي؛ لا تضف نصًا فوقها)

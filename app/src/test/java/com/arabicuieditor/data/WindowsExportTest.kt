@@ -121,6 +121,8 @@ class WindowsExportTest {
         assertTrue(wpf.containsKey("Themes/Colors.Dark.xaml"))
         assertTrue(text(wpf, "Views/Screen1Page.xaml").contains("FlowDirection=\"LeftToRight\""))
         assertFalse(page.contains("x:Class"))
+        assertTrue(page.contains("<Border.Shadow><ThemeShadow/>") && page.contains("Translation=\"0,0,16\""))
+        assertTrue(text(wpf, "Views/Screen1Page.xaml").contains("DropShadowEffect"))
     }
 
     @Test fun everyTechnologyZipsAndUnzips() {
@@ -155,5 +157,29 @@ class WindowsExportTest {
         assertEquals(Platforms.ANDROID, p.platform)
         val files = com.arabicuieditor.data.export.AndroidProjectExporter.files(p, "com.example.app", emptyMap())
         assertTrue(files.containsKey("app/build.gradle.kts") || files.keys.any { it.endsWith("build.gradle.kts") })
+    }
+
+    @Test fun everyCatalogIconHasAValidPathShape() {
+        for (id in com.arabicuieditor.data.model.IconCatalog.ids) {
+            val shape = com.arabicuieditor.data.export.IconPaths.of(id)
+            assertNotNull("no shape for $id", shape)
+            assertTrue("$id bad path: ${shape!!.data}", Regex("^[MLHVCAZ0-9 .\\-]+$").matches(shape.data))
+            assertTrue(id, shape.data.startsWith("M"))
+        }
+    }
+
+    @Test fun iconsExportAsRealShapesInHtmlAndXaml() {
+        val base = newProject("م", "ش", platform = Platforms.WINDOWS, uiTech = Platforms.TECH_HTML)
+        val icon = newElement(ElementTypes.IMAGE, 20f, 20f, "")
+            .withProp(PropertyKeys.ICON, "Home").withProp(PropertyKeys.ICON_COLOR, "#FFFF0000")
+        val project = base.copy(screens = listOf(base.screens.first().copy(elements = listOf(icon))))
+        val html = String(DesktopHtmlExporter.files(project).getValue("index.html"), Charsets.UTF_8)
+        assertTrue(html.contains("<path d=\"M3 11 L12 3"))
+        assertFalse(html.contains("<circle"))
+        for (flavor in XamlExporter.Flavor.values()) {
+            val xaml = String(XamlExporter.files(project, XamlExporter.Options(flavor)).getValue("Views/Screen1Page.xaml"), Charsets.UTF_8)
+            assertTrue(xaml.contains("<Viewbox") && xaml.contains("<Path Data=\"M3 11 L12 3"))
+            assertWellFormed(xaml, "icon $flavor")
+        }
     }
 }

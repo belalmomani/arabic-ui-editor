@@ -208,7 +208,10 @@ object DesktopHtmlExporter {
                     val srcName = e.prop(PropertyKeys.IMAGE_SRC)
                     if (IconCatalog.isValid(icon)) {
                         val ic = color(e.prop(PropertyKeys.ICON_COLOR)) ?: "currentColor"
-                        sb.append("$ind<div $attrs role=\"img\" aria-label=\"${esc(icon)}\"><svg viewBox=\"0 0 24 24\" width=\"60%\" height=\"60%\" fill=\"$ic\"><circle cx=\"12\" cy=\"12\" r=\"10\"/></svg></div>\n")
+                        val shape = IconPaths.of(icon)
+                        val svg = if (shape == null) "<circle cx=\"12\" cy=\"12\" r=\"10\" style=\"fill:$ic\"/>"
+                        else "<path d=\"${shape.data}\" style=\"fill:${if (shape.filled) ic else "none"};stroke:$ic\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"/>"
+                        sb.append("$ind<div $attrs role=\"img\" aria-label=\"${esc(icon)}\"><svg viewBox=\"0 0 24 24\" width=\"60%\" height=\"60%\">$svg</svg></div>\n")
                         rules += "display:flex;align-items:center;justify-content:center"
                     } else if (srcName.isNotEmpty() && ImageNames.isValid(srcName)) {
                         usedImages += srcName
@@ -299,7 +302,7 @@ object DesktopHtmlExporter {
             if (o.script != Script.NONE) append("- `js/app.js`: تفاعلات المعاينة (تنقل، رجوع، ثيم، اتجاه، ملاءمة النافذة).\n")
             if (o.script == Script.TS) append("- `src/app.ts` و`tsconfig.json`: النسخة المكتوبة بـ TypeScript (`npx tsc` تُنتج js/app.js).\n")
             if (missing.isNotEmpty()) append("\n## صور ناقصة\nضع هذه الملفات في مجلد `assets/`: ${missing.joinToString("، ")}\n")
-            append("\n## قيود\n- التخطيط مطلق المواضع بقياسات المحرر، وتُلاءَم الشاشة مع النافذة بالتحجيم.\n- الأيقونات تُصدَّر رمزًا بديلًا بسيطًا؛ استبدلها بخط أيقونات تختاره.\n- الكتل والسكربتات في المحرر لا تُصدَّر.\n")
+            append("\n## قيود\n- التخطيط مطلق المواضع بقياسات المحرر، وتُلاءَم الشاشة مع النافذة بالتحجيم.\n- الأيقونات رسوم SVG خطية بسيطة؛ استبدلها بمجموعة أيقونات تختارها إن أردت.\n- الكتل والسكربتات في المحرر لا تُصدَّر.\n")
         }
     }
 

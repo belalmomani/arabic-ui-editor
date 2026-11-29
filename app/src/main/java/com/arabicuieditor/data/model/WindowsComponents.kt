@@ -39,6 +39,97 @@ internal object WindowsComponents {
         children = listOf(P.text(label, P.fill(), 22f, 14, weight = 1), P.button(value, P.fixed(120f), 32f, ProComponents.BtnStyle.OUTLINE))
     )
 
+
+    // ——— مكوّنات نقطة البيع (POS) وأشرطة التطبيق ———
+
+    private fun menuBar(t: (Int) -> String) = P.row(
+        P.fill(), 32f, spacing = 4, padding = 4, extra = mapOf(PropertyKeys.BG_COLOR to P.SURFACE),
+        children = listOf(R.string.wn_menu_file, R.string.wn_menu_edit, R.string.wn_menu_view, R.string.wn_menu_help)
+            .map { P.button(t(it), P.fixed(72f), 24f, ProComponents.BtnStyle.TEXT) }
+    )
+
+    private fun statusBar(t: (Int) -> String) = P.row(
+        P.fill(), 28f, spacing = 12, padding = 6, extra = mapOf(PropertyKeys.BG_COLOR to P.SURFACE),
+        children = listOf(
+            P.text(t(R.string.wn_status_ready), P.fixed(120f), 20f, 12, color = P.MUTED),
+            gap(),
+            P.text(t(R.string.wn_status_user), P.fixed(140f), 20f, 12, color = P.MUTED),
+            P.text("12:45", P.fixed(60f), 20f, 12, color = P.MUTED)
+        )
+    )
+
+    private fun productCard(name: String, price: String) = P.column(
+        P.fill(), 136f, spacing = 4, padding = 10, type = ElementTypes.CARD, weight = 1,
+        children = listOf(
+            P.image(P.fill(), 60f, radius = 8),
+            P.text(name, P.fill(), 22f, 14, bold = true),
+            P.text(price, P.fill(), 22f, 14, color = P.PRIMARY)
+        )
+    )
+
+    private fun productRow(t: (Int) -> String, a: Int, b: Int, c: Int, d: Int, prices: List<String>) = P.row(
+        P.fill(), 136f, spacing = 12,
+        children = listOf(a, b, c, d).mapIndexed { i, r -> productCard(t(r), prices[i]) }
+    )
+
+    private fun productGrid(t: (Int) -> String) = P.column(
+        P.fill(), 532f, spacing = 12, weight = 1,
+        children = listOf(
+            P.input(t(R.string.wn_search), P.fill(), 40f),
+            P.row(
+                P.fill(), 36f, spacing = 8,
+                children = listOf(
+                    P.button(t(R.string.wn_cat_all), P.fixed(90f), 32f),
+                    P.button(t(R.string.wn_cat_drinks), P.fixed(90f), 32f, ProComponents.BtnStyle.OUTLINE),
+                    P.button(t(R.string.wn_cat_food), P.fixed(90f), 32f, ProComponents.BtnStyle.OUTLINE)
+                )
+            ),
+            productRow(t, R.string.wn_prod_1, R.string.wn_prod_2, R.string.wn_prod_3, R.string.wn_prod_4, listOf("1.50", "1.00", "2.25", "3.00")),
+            productRow(t, R.string.wn_prod_2, R.string.wn_prod_3, R.string.wn_prod_4, R.string.wn_prod_1, listOf("1.00", "2.25", "3.00", "1.50")),
+            productRow(t, R.string.wn_prod_3, R.string.wn_prod_4, R.string.wn_prod_1, R.string.wn_prod_2, listOf("2.25", "3.00", "1.50", "1.00"))
+        )
+    )
+
+    private fun cartLine(name: String, qty: String, price: String) = P.row(
+        P.fill(), 30f, spacing = 8,
+        children = listOf(P.text(name, P.fill(), 22f, 14, weight = 1), P.text(qty, P.fixed(36f), 22f, 14, color = P.MUTED), P.text(price, P.fixed(64f), 22f, 14))
+    )
+
+    private fun totalLine(label: String, value: String, bold: Boolean = false) = P.row(
+        P.fill(), 26f, spacing = 8,
+        children = listOf(P.text(label, P.fill(), 22f, if (bold) 16 else 14, bold = bold, weight = 1), P.text(value, P.fixed(80f), 22f, if (bold) 16 else 14, bold = bold))
+    )
+
+    private fun cart(t: (Int) -> String) = P.column(
+        P.fixed(380f), 312f, spacing = 6, padding = 12, type = ElementTypes.CARD,
+        children = listOf(
+            P.text(t(R.string.wn_cart_title), P.fill(), 28f, 18, bold = true),
+            cartLine(t(R.string.wn_prod_1), "x2", "3.00"),
+            cartLine(t(R.string.wn_prod_3), "x1", "2.25"),
+            cartLine(t(R.string.wn_prod_4), "x1", "3.00"),
+            P.divider(),
+            totalLine(t(R.string.wn_cart_subtotal), "8.25"),
+            totalLine(t(R.string.wn_cart_tax), "1.32"),
+            totalLine(t(R.string.wn_cart_total), "9.57", bold = true),
+            P.button(t(R.string.wn_cart_pay), P.fill(), 40f)
+        )
+    )
+
+    private fun numpad() = P.column(
+        P.fixed(380f), 216f, spacing = 8, padding = 0,
+        children = listOf(listOf("7", "8", "9"), listOf("4", "5", "6"), listOf("1", "2", "3"), listOf("C", "0", "⌫")).map { keys ->
+            P.row(P.fill(), 48f, spacing = 8, children = keys.map { P.button(it, P.fill(), 48f, ProComponents.BtnStyle.OUTLINE, weight = 1) })
+        }
+    )
+
+    private fun posWorkspace(t: (Int) -> String) = P.row(
+        P.fill(), 540f, spacing = 12,
+        children = listOf(
+            productGrid(t),
+            P.column(P.fixed(380f), 536f, spacing = 8, children = listOf(cart(t), numpad()))
+        )
+    )
+
     val presets: List<ComponentPreset> = listOf(
 
         P.preset("win_title_bar", R.string.wn_p_title_bar, PresetCategory.WINDOWS) { t ->
@@ -256,6 +347,13 @@ internal object WindowsComponents {
                     P.button(t(R.string.wn_set_apply), P.fill(), 36f)
                 )
             )
-        }
+        },
+
+        P.preset("win_menu_bar", R.string.wn_p_menu_bar, PresetCategory.WINDOWS) { t -> menuBar(t) },
+        P.preset("win_status_bar", R.string.wn_p_status_bar, PresetCategory.WINDOWS) { t -> statusBar(t) },
+        P.preset("win_product_grid", R.string.wn_p_product_grid, PresetCategory.WINDOWS) { t -> productGrid(t) },
+        P.preset("win_cart", R.string.wn_p_cart, PresetCategory.WINDOWS) { t -> cart(t) },
+        P.preset("win_numpad", R.string.wn_p_numpad, PresetCategory.WINDOWS) { _ -> numpad() },
+        P.preset("win_pos_workspace", R.string.wn_p_pos_workspace, PresetCategory.WINDOWS) { t -> posWorkspace(t) }
     )
 }

@@ -195,10 +195,11 @@ object Templates {
 
     /** يبحث في أسماء القوالب وأوصافها (نصوص معروضة) ؛ الفراغ يعيد الكل. */
     fun filter(
-        category: TemplateCategory?, query: String, label: (AppTemplate) -> String
+        category: TemplateCategory?, query: String, label: (AppTemplate) -> String,
+        source: List<AppTemplate> = all
     ): List<AppTemplate> {
         val q = query.trim()
-        return all.filter { t ->
+        return source.filter { t ->
             (category == null || t.category == category) && (q.isEmpty() || label(t).contains(q, ignoreCase = true))
         }
     }

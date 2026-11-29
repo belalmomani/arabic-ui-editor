@@ -179,8 +179,13 @@ object XamlExporter {
                 val list = ArrayList(a)
                 boxAttrs(list)
                 val tfm = transformXml()
-                val shadow = if (wpf && e.type == ElementTypes.CARD)
-                    "\n$ind  <Border.Effect><DropShadowEffect BlurRadius=\"6\" ShadowDepth=\"2\" Opacity=\"0.25\"/></Border.Effect>" else ""
+                val isCard = e.type == ElementTypes.CARD
+                if (isCard && !wpf) list += "Translation=\"0,0,16\""
+                val shadow = when {
+                    isCard && wpf -> "\n$ind  <Border.Effect><DropShadowEffect BlurRadius=\"6\" ShadowDepth=\"2\" Opacity=\"0.25\"/></Border.Effect>"
+                    isCard -> "\n$ind  <Border.Shadow><ThemeShadow/></Border.Shadow>"
+                    else -> ""
+                }
                 sb.append("$ind<Border ${list.joinToString(" ")}>$shadow$tfm\n")
                 sb.append(inner("$ind  "))
                 sb.append("$ind</Border>\n")
@@ -223,9 +228,18 @@ object XamlExporter {
                     val src = e.prop(PropertyKeys.IMAGE_SRC)
                     when {
                         IconCatalog.isValid(icon) -> wrapBorder { p ->
-                            "$p<Ellipse Width=\"${f(minOf(fr.w, fr.h) * 0.6f)}\" Height=\"${f(minOf(fr.w, fr.h) * 0.6f)}\" " +
-                                "Fill=\"${brush(e.prop(PropertyKeys.ICON_COLOR)) ?: brush(Tokens.color(Tokens.TEXT_COLOR))}\" " +
-                                "HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\" ToolTipService.ToolTip=\"${esc(icon)}\"/>\n"
+                            val size = f(minOf(fr.w, fr.h) * 0.6f)
+                            val ic = brush(e.prop(PropertyKeys.ICON_COLOR)) ?: brush(Tokens.color(Tokens.TEXT_COLOR))
+                            val shape = IconPaths.of(icon)
+                            if (shape == null) {
+                                "$p<Ellipse Width=\"$size\" Height=\"$size\" Fill=\"$ic\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\"/>\n"
+                            } else {
+                                "$p<Viewbox Width=\"$size\" Height=\"$size\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\" ToolTipService.ToolTip=\"${esc(icon)}\">\n" +
+                                    "$p  <Canvas Width=\"24\" Height=\"24\">\n" +
+                                    "$p    <Path Data=\"${shape.data}\" Stroke=\"$ic\" StrokeThickness=\"2\" StrokeStartLineCap=\"Round\" StrokeEndLineCap=\"Round\" StrokeLineJoin=\"Round\"" +
+                                    (if (shape.filled) " Fill=\"$ic\"" else "") + "/>\n" +
+                                    "$p  </Canvas>\n$p</Viewbox>\n"
+                            }
                         }
                         src.isNotEmpty() && ImageNames.isValid(src) -> {
                             usedImages += src
@@ -286,8 +300,8 @@ object XamlExporter {
             if (missing.isNotEmpty()) append("\n## صور ناقصة\nضع في مجلد `Assets/`: ${missing.joinToString("، ")}\n")
             append("\n## قيود\n- التخطيط Canvas بمواضع وأحجام المحرر (لا يتمدد تلقائيًا مع النافذة).\n")
             if (wpf) append("- حقل الإدخال في WPF لا يملك نصًا إرشاديًا أصليًا، فُضِع التلميح كنص أولي.\n")
-            else append("- الظل على البطاقات غير مُصدَّر في WinUI 3.\n")
-            append("- الأيقونات دوائر بديلة؛ استبدلها بأيقونات Fluent التي تختارها.\n")
+            else append("- ظل البطاقات في WinUI 3 يستعمل ThemeShadow مع Translation؛ يتطلب Windows App SDK حديثًا.\n")
+            append("- الأيقونات رسوم Path خطية بسيطة؛ استبدلها بأيقونات Fluent إن أردت.\n")
         }
     }
 }

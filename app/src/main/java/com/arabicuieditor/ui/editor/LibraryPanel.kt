@@ -102,7 +102,7 @@ fun LibraryPanel(
             }
         }
         if (templates) {
-            TemplatesSection(onUseTemplate)
+            TemplatesSection(onUseTemplate, windows = platform == com.arabicuieditor.data.model.Platforms.WINDOWS)
         } else if (mine) {
             MineSection(
                 userComponents, canSaveSelected,
@@ -275,18 +275,20 @@ private fun NameDialogView(initial: String, onDismiss: () -> Unit, onConfirm: (S
 }
 
 @Composable
-private fun TemplatesSection(onUse: (AppTemplate) -> Unit) {
+private fun TemplatesSection(onUse: (AppTemplate) -> Unit, windows: Boolean = false) {
     var query by rememberSaveable { mutableStateOf("") }
     var cat by rememberSaveable { mutableIntStateOf(-1) }
     val context = androidx.compose.ui.platform.LocalContext.current
     val category = TemplateCategory.entries.getOrNull(cat)
     val ds = LocalDesignSystem.current
-    val thumbScreens = remember {
-        Templates.all.associate { t ->
-            t.id to Templates.build(t, emptyList()) { context.getString(it) }.first()
+    val source = if (windows) com.arabicuieditor.data.model.WindowsTemplates.all else Templates.all
+    val thumbScreens = remember(windows) {
+        source.associate { t ->
+            t.id to (if (windows) com.arabicuieditor.data.model.WindowsTemplates.build(t, emptyList()) { context.getString(it) }
+            else Templates.build(t, emptyList()) { context.getString(it) }).first()
         }
     }
-    val shown = Templates.filter(category, query) { context.getString(it.labelRes) + " " + context.getString(it.descRes) }
+    val shown = Templates.filter(if (windows) null else category, query, { context.getString(it.labelRes) + " " + context.getString(it.descRes) }, source)
     Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
         OutlinedTextField(
             value = query,
@@ -295,7 +297,7 @@ private fun TemplatesSection(onUse: (AppTemplate) -> Unit) {
             placeholder = { Text(stringResource(R.string.tpl_search)) },
             modifier = Modifier.fillMaxWidth().testTag("tpl_search")
         )
-        Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+        if (!windows) Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             FilterChip(selected = cat == -1, onClick = { cat = -1 },
                 label = { Text(stringResource(R.string.tpl_all)) }, modifier = Modifier.testTag("tplcat_ALL"))
             TemplateCategory.entries.forEachIndexed { i, c ->
