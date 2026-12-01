@@ -59,12 +59,14 @@ class WindowsTemplatesTest {
         }
     }
 
-    @Test fun posTemplateFitsInsideTheWindow() {
-        val t = WindowsTemplates.all.first { it.id == "tpl_win_pos" }
-        val s = WindowsTemplates.build(t, emptyList(), text).single()
-        val r = LayoutEngine.layout(s)
-        for ((id, f) in r.frames) {
-            assertTrue("$id خارج النافذة: $f", f.x >= -1f && f.y >= -1f && f.right <= 1281f && f.bottom <= 721f)
+    @Test fun posAndPlayerTemplatesFitInsideTheWindow() {
+        for (tid in listOf("tpl_win_pos", "tpl_win_player", "tpl_win_inventory", "tpl_win_editor", "tpl_win_chat", "tpl_win_calendar", "tpl_win_invoice", "tpl_win_kanban")) {
+            val t = WindowsTemplates.all.first { it.id == tid }
+            val s = WindowsTemplates.build(t, emptyList(), text).single()
+            val r = LayoutEngine.layout(s)
+            for ((id, f) in r.frames) {
+                assertTrue("$tid/$id خارج النافذة: $f", f.x >= -1f && f.y >= -1f && f.right <= 1281f && f.bottom <= 721f)
+            }
         }
     }
 }

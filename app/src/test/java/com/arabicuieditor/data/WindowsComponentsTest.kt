@@ -21,7 +21,10 @@ class WindowsComponentsTest {
     @Test fun coversTheRequestedKinds() {
         val ids = presets.map { it.id }.toSet()
         for (k in listOf("sidebar", "toolbar", "table", "dialog", "settings", "dashboard", "floating_panel", "login", "file_manager", "report",
-            "menu_bar", "status_bar", "product_grid", "cart", "numpad", "pos_workspace")) {
+            "menu_bar", "status_bar", "product_grid", "cart", "numpad", "pos_workspace",
+            "player_progress", "player_controls", "now_playing", "playlist", "player_workspace",
+            "filter_bar", "inventory_table", "pagination", "inventory_workspace",
+            "format_bar", "find_bar", "editor_area", "editor_workspace")) {
             assertTrue("win_$k missing", "win_$k" in ids)
         }
         assertTrue(presets.all { it.id.startsWith("win_") })
@@ -57,7 +60,14 @@ class WindowsComponentsTest {
     }
 
     @Test fun posComponentsKeepTheirChildrenInsideTheirOwnFrame() {
-        for (id in listOf("win_product_grid", "win_cart", "win_numpad", "win_pos_workspace", "win_menu_bar", "win_status_bar")) {
+        for (id in listOf("win_product_grid", "win_cart", "win_numpad", "win_pos_workspace", "win_menu_bar", "win_status_bar",
+            "win_player_progress", "win_player_controls", "win_now_playing", "win_playlist", "win_player_workspace",
+            "win_filter_bar", "win_inventory_table", "win_pagination", "win_inventory_workspace",
+            "win_format_bar", "win_find_bar", "win_editor_area", "win_editor_workspace",
+            "win_chat_contacts", "win_chat_header", "win_chat_messages", "win_chat_composer", "win_chat_workspace",
+            "win_cal_header", "win_cal_grid", "win_cal_agenda", "win_cal_workspace",
+            "win_invoice_header", "win_invoice_items", "win_invoice_footer", "win_invoice_workspace",
+            "win_kanban_column", "win_kanban_board", "win_kanban_workspace")) {
             val p = presets.first { it.id == id }
             val built = p.build { "نص" }
             val screen = UiScreen(newId(), "ش", 1280f, 720f, elements = built)

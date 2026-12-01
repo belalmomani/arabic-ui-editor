@@ -23,6 +23,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -93,9 +94,14 @@ fun PrototypePlayer(
     val effective = remember(screen, overrides, vars) {
         screen.copy(elements = ScriptOverrides.apply(screen.elements, overrides, vars))
     }
-    val layout = remember(effective) { LayoutEngine.layout(effective) }
-    val elements = remember(effective, designSystem) {
-        ElementTree.flatten(effective.elements).map { it.resolved(designSystem) }.associateBy { it.id }
+    var mirror by rememberSaveable { mutableStateOf(false) }
+    val layout = remember(effective, mirror) {
+        LayoutEngine.layout(effective).let { if (mirror) com.arabicuieditor.ui.editor.canvas.RtlMirror.mirror(it) else it }
+    }
+    val elements = remember(effective, designSystem, mirror) {
+        ElementTree.flatten(effective.elements).map { it.resolved(designSystem) }
+            .map { if (mirror) com.arabicuieditor.ui.editor.canvas.RtlMirror.flipText(it) else it }
+            .associateBy { it.id }
     }
     // يطبّق إجراءً: السكربت يُشغَّل ثم تُطبَّق نتيجته (متغيرات، خصائص، انتقال، رجوع، رسالة).
     val context = androidx.compose.ui.platform.LocalContext.current
@@ -140,6 +146,11 @@ fun PrototypePlayer(
                 enabled = nav.history.isNotEmpty(),
                 modifier = Modifier.testTag("proto_back")
             ) { Text(stringResource(R.string.proto_back), color = if (nav.history.isNotEmpty()) Palette.Primary else Palette.TextSecondary) }
+            if (project.platform == com.arabicuieditor.data.model.Platforms.WINDOWS) {
+                TextButton(onClick = { mirror = !mirror }, modifier = Modifier.testTag("proto_rtl")) {
+                    Text(stringResource(if (mirror) R.string.proto_ltr else R.string.proto_rtl), color = Palette.Primary)
+                }
+            }
             Text(
                 screen.name,
                 color = Palette.TextPrimary,

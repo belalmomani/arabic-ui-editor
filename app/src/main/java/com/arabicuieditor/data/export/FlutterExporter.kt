@@ -35,12 +35,13 @@ object FlutterExporter {
     fun routeName(index: Int) = "/screen${index + 1}"
     fun className(index: Int) = "Screen${index + 1}"
 
-    fun export(project: Project, onlyScreenId: String? = null): String {
+    /** [realLinks]: يكتب استدعاء launchUrl فعليًا مع استيراد url_launcher بدل تعليق TODO (لمشاريع Windows). */
+    fun export(project: Project, onlyScreenId: String? = null, realLinks: Boolean = false): String {
         val screens = if (onlyScreenId == null) project.screens else project.screens.filter { it.id == onlyScreenId }
-        return Gen(project).generate(screens, onlyScreenId == null)
+        return Gen(project, realLinks).generate(screens, onlyScreenId == null)
     }
 
-    private class Gen(val project: Project) {
+    private class Gen(val project: Project, val realLinks: Boolean = false) {
         val ds = project.designSystem
         val screenIndex = project.screens.mapIndexed { i, s -> s.id to i }.toMap()
         var frames: LayoutResult? = null
@@ -69,9 +70,12 @@ object FlutterExporter {
             return buildString {
                 append("// تصدير Flutter من «استوديو إنشاء التطبيقات» — مشروع: ${project.name.replace('\n', ' ')}\n")
                 append("// ضع هذا الملف في lib/main.dart. الصور: ضعها في assets/ وسجّلها في pubspec.yaml.\n")
-                if (bodies.contains("launchUrl(")) append("// الإجراءات الخارجية: نفّذ `flutter pub add url_launcher` ثم استبدل كل تعليق TODO فيها بالاستدعاء المذكور (مع import 'package:url_launcher/url_launcher.dart').\n")
+                val usesLinks = bodies.contains("launchUrl(")
+                if (usesLinks && !realLinks) append("// الإجراءات الخارجية: نفّذ `flutter pub add url_launcher` ثم استبدل كل تعليق TODO فيها بالاستدعاء المذكور (مع import 'package:url_launcher/url_launcher.dart').\n")
                 if (usesMath) append("import 'dart:math' as math;\n")
-                append("import 'package:flutter/material.dart';\n\n")
+                append("import 'package:flutter/material.dart';\n")
+                if (usesLinks && realLinks) append("import 'package:url_launcher/url_launcher.dart';\n")
+                append("\n")
                 if (withApp) {
                     append("void main() => runApp(const MyApp());\n\n")
                     append("class MyApp extends StatelessWidget {\n  const MyApp({super.key});\n\n  @override\n  Widget build(BuildContext context) {\n    return MaterialApp(\n")
@@ -268,7 +272,11 @@ object FlutterExporter {
                 is ClickAction.Blocks -> "() {} /* TODO: منطق المحرر لا يُصدَّر */"
                 is ClickAction.Script -> "() {} /* TODO: سكربت JS في المحرر لا يُصدَّر */"
                 ClickAction.Back -> "() => Navigator.pop(context)"
-                is ClickAction.External -> "() {} /* TODO: launchUrl(Uri.parse('${ExternalKinds.uri(a.kind, a.value).orEmpty().replace("'", "")}')) — أضف حزمة url_launcher */"
+                is ClickAction.External -> {
+                    val uri = ExternalKinds.uri(a.kind, a.value).orEmpty().replace("'", "").replace("$", "")
+                    if (realLinks && uri.isNotEmpty()) "() => launchUrl(Uri.parse('$uri'))"
+                    else "() {} /* TODO: launchUrl(Uri.parse('$uri')) — أضف حزمة url_launcher */"
+                }
                 is ClickAction.Navigate -> screenIndex[a.screenId]?.let { "() => Navigator.pushNamed(context, '${routeName(it)}')" }
                     ?: "() {} /* TODO: الشاشة المستهدفة محذوفة */"
             }

@@ -1,6 +1,7 @@
 package com.arabicuieditor.data
 
 import com.arabicuieditor.data.export.DesktopHtmlExporter
+import com.arabicuieditor.data.export.FlutterExporter
 import com.arabicuieditor.data.export.WindowsProjectExporter
 import com.arabicuieditor.data.export.XamlExporter
 import com.arabicuieditor.data.model.ClickAction
@@ -11,6 +12,7 @@ import com.arabicuieditor.data.model.Project
 import com.arabicuieditor.data.model.PropertyKeys
 import com.arabicuieditor.data.model.UiScreen
 import com.arabicuieditor.data.model.newElement
+import com.arabicuieditor.data.model.prop
 import com.arabicuieditor.data.model.newId
 import com.arabicuieditor.data.model.newProject
 import com.arabicuieditor.data.model.withProp
@@ -181,5 +183,124 @@ class WindowsExportTest {
             assertTrue(xaml.contains("<Viewbox") && xaml.contains("<Path Data=\"M3 11 L12 3"))
             assertWellFormed(xaml, "icon $flavor")
         }
+    }
+
+    private fun fluidProject(): Project {
+        val base = newProject("م", "ش", platform = Platforms.WINDOWS, uiTech = Platforms.TECH_HTML)
+        val a = newElement(ElementTypes.TEXT, 0f, 0f, "أ")
+        val b = newElement(ElementTypes.TEXT, 0f, 0f, "ب").withProp(PropertyKeys.WEIGHT, "2").withProp(PropertyKeys.MARGIN_START, "6")
+        val col = newElement(ElementTypes.CONTAINER, 10f, 10f, "").copy(
+            childLayout = com.arabicuieditor.data.model.ChildLayout.COLUMN,
+            layout = com.arabicuieditor.data.model.ElementLayout(10f, 10f, com.arabicuieditor.data.model.SizeSpec.fixed(300f), com.arabicuieditor.data.model.SizeSpec.fixed(200f)),
+            children = listOf(a, b)
+        ).withProp(PropertyKeys.SPACING, "12").withProp(PropertyKeys.PADDING_START, "8")
+            .withProp(PropertyKeys.ARRANGEMENT, "between")
+        return base.copy(screens = listOf(base.screens.first().copy(elements = listOf(col))))
+    }
+
+    @Test fun fluidModeEmitsFlexForColumnsAndKeepsDefaultUnchanged() {
+        val project = fluidProject()
+        val fluid = DesktopHtmlExporter.files(project, DesktopHtmlExporter.Options(fluid = true))
+        val css = text(fluid, "css/styles.css")
+        assertTrue(css, css.contains("display:flex;flex-direction:column"))
+        assertTrue(css, css.contains("gap:12px"))
+        assertTrue(css, css.contains("padding-inline-start:8px"))
+        assertTrue(css, css.contains("justify-content:space-between"))
+        assertTrue(css, css.contains("flex:2 1 0"))
+        assertTrue(css, css.contains("margin-inline-start:6px"))
+        assertTrue(css, css.contains("width:100%;min-height:720px"))
+        assertTrue(text(fluid, "index.html").contains("<body data-fluid>"))
+        assertTrue(text(fluid, "README.md").contains("متجاوب"))
+        val plain = DesktopHtmlExporter.files(project)
+        val pcss = text(plain, "css/styles.css")
+        assertFalse(pcss.contains("flex-direction:column"))
+        assertFalse(pcss.contains("gap:12px"))
+        assertFalse(text(plain, "index.html").contains("data-fluid"))
+        assertTrue(pcss.contains("width:1280px;height:720px"))
+        assertEquals(fluid.keys, plain.keys)
+    }
+
+    @Test fun screenSectionCarriesItsSizeClassAndFluidScriptStillCompiles() {
+        val html = text(DesktopHtmlExporter.files(fluidProject()), "index.html")
+        assertTrue(html.contains("class=\"screen screen-1\" id=\"screen-1\""))
+        val js = text(DesktopHtmlExporter.files(fluidProject(), DesktopHtmlExporter.Options(fluid = true)), "js/app.js")
+        val cx = org.mozilla.javascript.Context.enter()
+        try { cx.optimizationLevel = -1; cx.compileString(js, "app.js", 1, null) } finally { org.mozilla.javascript.Context.exit() }
+    }
+
+    @Test fun fluidOptionFlowsThroughWindowsProjectExporter() {
+        val css = text(WindowsProjectExporter.files(fluidProject(), WindowsProjectExporter.Options(fluid = true)), "css/styles.css")
+        assertTrue(css.contains("flex-direction:column"))
+    }
+
+    @Test fun rtlMirrorFlipsFramesInsideParentsAndTextAlign() {
+        val child = newElement(ElementTypes.TEXT, 10f, 5f, "ب")
+        val box = newElement(ElementTypes.CONTAINER, 100f, 20f, "").copy(children = listOf(child))
+        val top = newElement(ElementTypes.TEXT, 0f, 0f, "أ")
+        val base = newProject("م", "ش", platform = Platforms.WINDOWS)
+        val screen = base.screens.first().copy(elements = listOf(top, box))
+        val layout = com.arabicuieditor.ui.editor.canvas.LayoutEngine.layout(screen)
+        val m = com.arabicuieditor.ui.editor.canvas.RtlMirror.mirror(layout)
+        val t0 = layout.frameOf(top.id)!!
+        val t1 = m.frameOf(top.id)!!
+        assertEquals(screen.width - t0.x - t0.w, t1.x, 0.01f)
+        val b0 = layout.frameOf(box.id)!!
+        val b1 = m.frameOf(box.id)!!
+        assertEquals(screen.width - b0.x - b0.w, b1.x, 0.01f)
+        val c0 = layout.frameOf(child.id)!!
+        val c1 = m.frameOf(child.id)!!
+        // الابن يعكس داخل أبيه: المسافة من يمين الأب الجديد = المسافة من يسار الأب القديم.
+        assertEquals(b1.right - c1.right, c0.x - b0.x, 0.01f)
+        assertEquals(c0.y, c1.y, 0.01f)
+        assertEquals(c0.w, c1.w, 0.01f)
+        // عكسان يعيدان الأصل.
+        val back = com.arabicuieditor.ui.editor.canvas.RtlMirror.mirror(m)
+        assertEquals(c0.x, back.frameOf(child.id)!!.x, 0.01f)
+        val flipped = com.arabicuieditor.ui.editor.canvas.RtlMirror.flipText(top.withProp(PropertyKeys.TEXT_ALIGN, "start"))
+        assertEquals("end", flipped.prop(PropertyKeys.TEXT_ALIGN))
+    }
+
+    @Test fun interactiveElementsAreKeyboardReachable() {
+        val files = DesktopHtmlExporter.files(sample())
+        val html = text(files, "index.html")
+        assertTrue(html.contains("data-nav=\"screen-2\" tabindex=\"0\" role=\"button\""))
+        assertTrue(html.contains("data-back tabindex=\"0\""))
+        assertTrue(text(files, "css/styles.css").contains(":focus-visible"))
+        assertTrue(text(files, "js/app.js").contains("keydown"))
+        // العناصر غير التفاعلية بلا tabindex إضافي.
+        assertFalse(html.substringAfter("<input").substringBefore(">").contains("tabindex"))
+    }
+
+    @Test fun xamlInputsAndIconsCarryAutomationNames() {
+        val base = newProject("م", "ش", platform = Platforms.WINDOWS, uiTech = Platforms.TECH_WINUI)
+        val input = newElement(ElementTypes.INPUT, 10f, 10f, "بحث")
+        val icon = newElement(ElementTypes.IMAGE, 10f, 80f, "").withProp(PropertyKeys.ICON, "Home")
+        val project = base.copy(screens = listOf(base.screens.first().copy(elements = listOf(input, icon))))
+        for (flavor in XamlExporter.Flavor.values()) {
+            val xaml = text(XamlExporter.files(project, XamlExporter.Options(flavor)), "Views/Screen1Page.xaml")
+            assertTrue("$flavor input", xaml.contains("AutomationProperties.Name=\"${input.prop(PropertyKeys.HINT)}\""))
+            assertTrue("$flavor icon", xaml.contains("AutomationProperties.Name=\"Home\""))
+            assertWellFormed(xaml, "automation $flavor")
+        }
+    }
+
+    @Test fun flutterWindowsLinksUseRealUrlLauncher() {
+        val base = newProject("م", "ش", platform = Platforms.WINDOWS, uiTech = Platforms.TECH_FLUTTER)
+        val link = Interactions.withClickAction(
+            newElement(ElementTypes.BUTTON, 10f, 10f, "موقعنا"),
+            ClickAction.External(com.arabicuieditor.data.model.ExternalKinds.URL, "example.com")
+        )
+        val project = base.copy(screens = listOf(base.screens.first().copy(elements = listOf(link))))
+        val files = WindowsProjectExporter.files(project)
+        val dart = text(files, "lib/main.dart")
+        assertTrue(dart, dart.contains("import 'package:url_launcher/url_launcher.dart';"))
+        assertTrue(dart, dart.contains("() => launchUrl(Uri.parse('https://example.com'))"))
+        assertFalse(dart.contains("TODO: launchUrl"))
+        assertTrue(text(files, "pubspec.yaml").contains("url_launcher:"))
+        // مشروع بلا روابط: لا اعتماد إضافي.
+        val plain = WindowsProjectExporter.files(base)
+        assertFalse(text(plain, "pubspec.yaml").contains("url_launcher"))
+        // تصدير Flutter لـ Android كما كان: تعليق TODO.
+        assertTrue(FlutterExporter.export(project, null).contains("TODO: launchUrl"))
     }
 }

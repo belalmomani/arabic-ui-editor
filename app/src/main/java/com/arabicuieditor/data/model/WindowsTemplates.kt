@@ -32,6 +32,34 @@ object WindowsTemplates {
             "tpl_win_pos", R.string.tpl_win_pos, R.string.tpl_win_pos_d, TemplateCategory.ADMIN,
             listOf(TemplateScreen(R.string.ts_win_pos, listOf("win_title_bar", "win_menu_bar", "win_pos_workspace", "win_status_bar")))
         ),
+        AppTemplate(
+            "tpl_win_player", R.string.tpl_win_player, R.string.tpl_win_player_d, TemplateCategory.ADMIN,
+            listOf(TemplateScreen(R.string.ts_win_player, listOf("win_title_bar", "win_menu_bar", "win_player_workspace")))
+        ),
+        AppTemplate(
+            "tpl_win_inventory", R.string.tpl_win_inventory, R.string.tpl_win_inventory_d, TemplateCategory.ADMIN,
+            listOf(TemplateScreen(R.string.ts_win_inventory, listOf("win_title_bar", "win_menu_bar", "win_inventory_workspace")))
+        ),
+        AppTemplate(
+            "tpl_win_editor", R.string.tpl_win_editor, R.string.tpl_win_editor_d, TemplateCategory.ADMIN,
+            listOf(TemplateScreen(R.string.ts_win_editor, listOf("win_title_bar", "win_menu_bar", "win_editor_workspace", "win_status_bar")))
+        ),
+        AppTemplate(
+            "tpl_win_chat", R.string.tpl_win_chat, R.string.tpl_win_chat_d, TemplateCategory.ADMIN,
+            listOf(TemplateScreen(R.string.ts_win_chat, listOf("win_title_bar", "win_chat_workspace")))
+        ),
+        AppTemplate(
+            "tpl_win_calendar", R.string.tpl_win_calendar, R.string.tpl_win_calendar_d, TemplateCategory.ADMIN,
+            listOf(TemplateScreen(R.string.ts_win_calendar, listOf("win_title_bar", "win_menu_bar", "win_cal_workspace")))
+        ),
+        AppTemplate(
+            "tpl_win_invoice", R.string.tpl_win_invoice, R.string.tpl_win_invoice_d, TemplateCategory.ADMIN,
+            listOf(TemplateScreen(R.string.ts_win_invoice, listOf("win_title_bar", "win_menu_bar", "win_invoice_workspace")))
+        ),
+        AppTemplate(
+            "tpl_win_kanban", R.string.tpl_win_kanban, R.string.tpl_win_kanban_d, TemplateCategory.ADMIN,
+            listOf(TemplateScreen(R.string.ts_win_kanban, listOf("win_title_bar", "win_menu_bar", "win_kanban_workspace")))
+        ),
         // تطبيق إداري من ثلاث شاشات: زر الدخول ينقل إلى لوحة التحكم، و«جديد» فيها ينقل إلى الإعدادات، و«جديد» هناك يعيد للوحة.
         AppTemplate(
             "tpl_win_admin_app", R.string.tpl_win_admin_app, R.string.tpl_win_admin_app_d, TemplateCategory.ADMIN,

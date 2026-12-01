@@ -17,7 +17,7 @@ import java.util.zip.ZipOutputStream
  * تصميم واجهة فقط: لا منطق تطبيق ولا ادعاء بأن الناتج تطبيق Windows مكتمل.
  */
 object WindowsProjectExporter {
-    data class Options(val script: DesktopHtmlExporter.Script = DesktopHtmlExporter.Script.JS, val rtl: Boolean = true)
+    data class Options(val script: DesktopHtmlExporter.Script = DesktopHtmlExporter.Script.JS, val rtl: Boolean = true, val fluid: Boolean = false)
 
     fun usedImages(project: Project): List<String> =
         project.screens.flatMap { ElementTree.flatten(it.elements) }
@@ -32,7 +32,7 @@ object WindowsProjectExporter {
         val out = linkedMapOf<String, ByteArray>()
         val tech = Platforms.normalizeTech(project.uiTech).ifEmpty { Platforms.TECH_WINUI }
         when (tech) {
-            Platforms.TECH_HTML -> out.putAll(DesktopHtmlExporter.files(project, DesktopHtmlExporter.Options(options.script, options.rtl), images))
+            Platforms.TECH_HTML -> out.putAll(DesktopHtmlExporter.files(project, DesktopHtmlExporter.Options(options.script, options.rtl, fluid = options.fluid), images))
             Platforms.TECH_FLUTTER -> out.putAll(flutterFiles(project, images))
             Platforms.TECH_WPF -> out.putAll(XamlExporter.files(project, XamlExporter.Options(XamlExporter.Flavor.WPF, options.rtl), images))
             else -> out.putAll(XamlExporter.files(project, XamlExporter.Options(XamlExporter.Flavor.WINUI3, options.rtl), images))
@@ -44,8 +44,8 @@ object WindowsProjectExporter {
     fun preview(project: Project, options: Options = Options()): String {
         val tech = Platforms.normalizeTech(project.uiTech).ifEmpty { Platforms.TECH_WINUI }
         return when (tech) {
-            Platforms.TECH_HTML -> DesktopHtmlExporter.indexHtml(project, DesktopHtmlExporter.Options(options.script, options.rtl))
-            Platforms.TECH_FLUTTER -> FlutterExporter.export(project)
+            Platforms.TECH_HTML -> DesktopHtmlExporter.indexHtml(project, DesktopHtmlExporter.Options(options.script, options.rtl, fluid = options.fluid))
+            Platforms.TECH_FLUTTER -> FlutterExporter.export(project, null, realLinks = true)
             Platforms.TECH_WPF -> XamlExporter.pageXaml(project, 0, XamlExporter.Options(XamlExporter.Flavor.WPF, options.rtl))
             else -> XamlExporter.pageXaml(project, 0, XamlExporter.Options(XamlExporter.Flavor.WINUI3, options.rtl))
         }
@@ -54,7 +54,9 @@ object WindowsProjectExporter {
     private fun flutterFiles(project: Project, images: Map<String, ByteArray>): Map<String, ByteArray> {
         val out = linkedMapOf<String, ByteArray>()
         fun put(path: String, text: String) { out[path] = text.toByteArray(Charsets.UTF_8) }
-        put("lib/main.dart", FlutterExporter.export(project))
+        val dart = FlutterExporter.export(project, null, realLinks = true)
+        put("lib/main.dart", dart)
+        val usesLinks = dart.contains("package:url_launcher/")
         val used = usedImages(project)
         val assets = used.filter { it in images }
         put(
@@ -62,7 +64,9 @@ object WindowsProjectExporter {
             buildString {
                 append("name: windows_ui_design\ndescription: واجهة Flutter Desktop مصدَّرة من استوديو إنشاء التطبيقات (تصميم فقط).\n")
                 append("publish_to: none\nversion: 0.1.0\n\nenvironment:\n  sdk: '>=3.3.0 <4.0.0'\n\n")
-                append("dependencies:\n  flutter:\n    sdk: flutter\n\nflutter:\n  uses-material-design: true\n")
+                append("dependencies:\n  flutter:\n    sdk: flutter\n")
+                if (usesLinks) append("  url_launcher: ^6.3.0\n")
+                append("\nflutter:\n  uses-material-design: true\n")
                 if (assets.isNotEmpty()) {
                     append("  assets:\n")
                     assets.forEach { append("    - assets/$it\n") }
@@ -78,7 +82,7 @@ object WindowsProjectExporter {
                 append("## الاستعمال\n1. نفّذ `flutter create --platforms=windows .` في مجلد جديد.\n")
                 append("2. استبدل `lib/main.dart` و`pubspec.yaml` بالملفين هنا وانسخ مجلد `assets`.\n")
                 append("3. شغّل `flutter run -d windows`.\n\n")
-                append("## قيود\n- التخطيط بمواضع وأحجام المحرر (Stack) ولا يتمدد تلقائيًا مع النافذة.\n- الإجراءات الخارجية والمنطق تعليقات TODO تستكملها أنت.\n")
+                append("## قيود\n- التخطيط بمواضع وأحجام المحرر (Stack) ولا يتمدد تلقائيًا مع النافذة.\n- الروابط الخارجية تعمل عبر url_launcher؛ منطق التطبيق والسكربتات تعليقات TODO تستكملها أنت.\n")
                 val missing = used.filter { it !in images }
                 if (missing.isNotEmpty()) append("- صور ناقصة، ضعها في assets/: ${missing.joinToString("، ")}\n")
             }

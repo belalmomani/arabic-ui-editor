@@ -211,6 +211,7 @@ object XamlExporter {
                     boxAttrs(list)
                     fontAttrs(list)
                     list += "VerticalContentAlignment=\"Center\""
+                    list += "AutomationProperties.Name=\"${esc(e.prop(PropertyKeys.HINT))}\""
                     if (wpf) {
                         list += "ToolTip=\"${esc(e.prop(PropertyKeys.HINT))}\""
                         list += "Text=\"${esc(e.prop(PropertyKeys.HINT))}\""
@@ -234,7 +235,7 @@ object XamlExporter {
                             if (shape == null) {
                                 "$p<Ellipse Width=\"$size\" Height=\"$size\" Fill=\"$ic\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\"/>\n"
                             } else {
-                                "$p<Viewbox Width=\"$size\" Height=\"$size\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\" ToolTipService.ToolTip=\"${esc(icon)}\">\n" +
+                                "$p<Viewbox Width=\"$size\" Height=\"$size\" HorizontalAlignment=\"Center\" VerticalAlignment=\"Center\" AutomationProperties.Name=\"${esc(icon)}\" ToolTipService.ToolTip=\"${esc(icon)}\">\n" +
                                     "$p  <Canvas Width=\"24\" Height=\"24\">\n" +
                                     "$p    <Path Data=\"${shape.data}\" Stroke=\"$ic\" StrokeThickness=\"2\" StrokeStartLineCap=\"Round\" StrokeEndLineCap=\"Round\" StrokeLineJoin=\"Round\"" +
                                     (if (shape.filled) " Fill=\"$ic\"" else "") + "/>\n" +

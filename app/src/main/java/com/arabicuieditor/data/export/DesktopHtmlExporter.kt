@@ -4,7 +4,14 @@ import com.arabicuieditor.data.model.ClickAction
 import com.arabicuieditor.data.model.ColorUtil
 import com.arabicuieditor.data.model.DarkMode
 import com.arabicuieditor.data.model.DesignSystem
+import com.arabicuieditor.data.model.Aligns
+import com.arabicuieditor.data.model.Arrangements
+import com.arabicuieditor.data.model.ChildLayout
 import com.arabicuieditor.data.model.ElementState
+import com.arabicuieditor.data.model.PropertyRegistry
+import com.arabicuieditor.data.model.SizeMode
+import com.arabicuieditor.data.model.SizeSpec
+import com.arabicuieditor.ui.editor.canvas.DesignRect
 import com.arabicuieditor.data.model.ElementTypes
 import com.arabicuieditor.data.model.ExternalKinds
 import com.arabicuieditor.data.model.FontWeights
@@ -33,7 +40,8 @@ import com.arabicuieditor.ui.editor.canvas.LayoutResult
 object DesktopHtmlExporter {
     enum class Script { NONE, JS, TS }
 
-    data class Options(val script: Script = Script.JS, val rtl: Boolean = true, val dark: Boolean = false)
+    /** [fluid]: تخطيط متجاوب (flex) لحاويات العمود/الصف بدل المواضع المطلقة؛ تجريبي. */
+    data class Options(val script: Script = Script.JS, val rtl: Boolean = true, val dark: Boolean = false, val fluid: Boolean = false)
 
     fun screenId(index: Int) = "screen-${index + 1}"
 
@@ -56,7 +64,7 @@ object DesktopHtmlExporter {
     fun files(project: Project, options: Options = Options(), images: Map<String, ByteArray> = emptyMap()): Map<String, ByteArray> {
         val out = linkedMapOf<String, ByteArray>()
         fun put(path: String, text: String) { out[path] = text.toByteArray(Charsets.UTF_8) }
-        val gen = Gen(project)
+        val gen = Gen(project, options.fluid)
         put("index.html", gen.html(options))
         put("css/tokens.css", gen.tokensCss())
         put("css/styles.css", gen.stylesCss())
@@ -76,9 +84,9 @@ object DesktopHtmlExporter {
     }
 
     /** نص HTML وحده (للاختبارات والمعاينة السريعة). */
-    fun indexHtml(project: Project, options: Options = Options()): String = Gen(project).html(options)
+    fun indexHtml(project: Project, options: Options = Options()): String = Gen(project, options.fluid).html(options)
 
-    private class Gen(val project: Project) {
+    private class Gen(val project: Project, val fluid: Boolean = false) {
         val ds: DesignSystem = project.designSystem.completed()
         private var counter = 0
         private val css = StringBuilder()
@@ -112,38 +120,124 @@ object DesktopHtmlExporter {
 
         private fun visible(raw: String): Boolean = (ColorUtil.parse(raw) ?: Tokens.resolveColor(raw, ds) ?: 0) ushr 24 != 0
 
+        /** سياق الأب: نوع التخطيط وقارئ خصائصه (للأبناء داخل flex). */
+        private class Parent(val layout: ChildLayout, val get: (String) -> String) {
+            val flex get() = layout == ChildLayout.COLUMN || layout == ChildLayout.ROW
+            val vertical get() = layout == ChildLayout.COLUMN
+        }
+
+        private fun px(raw: String): Int = raw.toIntOrNull() ?: Tokens.resolveInt(raw, ds) ?: 0
+
+        private fun justify(a: String) = when (a) {
+            Arrangements.CENTER -> "center"
+            Arrangements.END -> "flex-end"
+            Arrangements.BETWEEN -> "space-between"
+            Arrangements.AROUND -> "space-around"
+            Arrangements.EVENLY -> "space-evenly"
+            else -> "flex-start"
+        }
+
+        private fun alignCss(a: String) = when (a) {
+            Aligns.CENTER -> "center"
+            Aligns.END -> "flex-end"
+            else -> "flex-start"
+        }
+
+        /** قواعد حاوية flex لعمود/صف. */
+        private fun flexContainer(p: Parent, rules: MutableList<String>) {
+            rules += "display:flex"
+            rules += "flex-direction:${if (p.vertical) "column" else "row"}"
+            rules += "justify-content:${justify(p.get(PropertyKeys.ARRANGEMENT))}"
+            val gap = px(p.get(PropertyKeys.SPACING))
+            if (gap > 0) rules += "gap:${gap}px"
+            val pad = listOf(
+                PropertyKeys.PADDING_START to "padding-inline-start", PropertyKeys.PADDING_TOP to "padding-top",
+                PropertyKeys.PADDING_END to "padding-inline-end", PropertyKeys.PADDING_BOTTOM to "padding-bottom"
+            )
+            for ((k, c) in pad) { val v = px(p.get(k)); if (v != 0) rules += "$c:${v}px" }
+        }
+
+        private fun sizeCss(spec: SizeSpec, prop: String): String = when (spec.mode) {
+            SizeMode.FIXED -> "$prop:${f(spec.value)}px"
+            SizeMode.FRACTION -> "$prop:${f(spec.value * 100f)}%"
+            SizeMode.WRAP_CONTENT, SizeMode.MATCH_PARENT -> "$prop:auto"
+        }
+
+        /** قواعد عنصر داخل أب flex: أحجام ومحاذاة وهوامش ووزن بدل المواضع المطلقة. */
+        private fun flexItem(e: UiElement, p: Parent, rules: MutableList<String>) {
+            rules += "position:relative"
+            val mainSpec = if (p.vertical) e.layout.height else e.layout.width
+            val crossSpec = if (p.vertical) e.layout.width else e.layout.height
+            val weight = e.prop(PropertyKeys.WEIGHT).toIntOrNull() ?: 0
+            val own = e.prop(if (p.vertical) PropertyKeys.SELF_ALIGN_H else PropertyKeys.SELF_ALIGN_V)
+            val align = if (own == Aligns.INHERIT || own.isEmpty()) p.get(if (p.vertical) PropertyKeys.CHILD_ALIGN_H else PropertyKeys.CHILD_ALIGN_V) else own
+            if (weight > 0) {
+                rules += "flex:$weight 1 0"
+                rules += "min-width:0"
+                rules += "min-height:0"
+            } else if (mainSpec.mode == SizeMode.MATCH_PARENT) {
+                rules += "flex:1 1 0"
+                rules += "min-width:0"
+                rules += "min-height:0"
+            } else {
+                rules += "flex:none"
+                rules += sizeCss(mainSpec, if (p.vertical) "height" else "width")
+            }
+            if (crossSpec.mode == SizeMode.MATCH_PARENT) {
+                rules += "align-self:stretch"
+            } else {
+                rules += sizeCss(crossSpec, if (p.vertical) "width" else "height")
+                rules += "align-self:${alignCss(align)}"
+            }
+            val mg = listOf(
+                PropertyKeys.MARGIN_START to "margin-inline-start", PropertyKeys.MARGIN_TOP to "margin-top",
+                PropertyKeys.MARGIN_END to "margin-inline-end", PropertyKeys.MARGIN_BOTTOM to "margin-bottom"
+            )
+            for ((k, c) in mg) { val v = i(e, k); if (v != 0) rules += "$c:${v}px" }
+        }
+
         private fun screenHtml(s: UiScreen): String {
             val idx = screenIdx[s.id] ?: 0
             val frames = LayoutEngine.layout(s)
             val id = screenId(idx)
-            css.append(".$id{width:${f(s.width)}px;height:${f(s.height)}px}\n")
+            val sp = Parent(s.childLayout) { k -> s.properties[k] ?: PropertyRegistry.defaultOf(ElementTypes.CONTAINER, k) }
+            if (fluid) {
+                val r = arrayListOf("width:100%", "min-height:${f(s.height)}px")
+                if (sp.flex) flexContainer(sp, r)
+                css.append(".$id{${r.joinToString(";")}}\n")
+            } else css.append(".$id{width:${f(s.width)}px;height:${f(s.height)}px}\n")
             val sb = StringBuilder()
-            sb.append("    <section class=\"screen\" id=\"$id\" data-title=\"${esc(s.name)}\"${if (idx == 0) "" else " hidden"}>\n")
-            for (e in s.elements) element(e, frames, 0f, 0f, 3, sb)
+            sb.append("    <section class=\"screen $id\" id=\"$id\" data-title=\"${esc(s.name)}\"${if (idx == 0) "" else " hidden"}>\n")
+            for (e in s.elements) element(e, frames, 0f, 0f, 3, sb, sp)
             sb.append("    </section>\n")
             return sb.toString()
         }
 
         private fun action(e: UiElement): String {
             val a = Interactions.clickAction(e)
-            return when (a) {
+            val attr = when (a) {
                 is ClickAction.Navigate -> screenIdx[a.screenId]?.let { " data-nav=\"${screenId(it)}\"" }.orEmpty()
                 ClickAction.Back -> " data-back"
                 is ClickAction.External -> ExternalKinds.uri(a.kind, a.value)?.let { " data-href=\"${esc(it)}\"" }.orEmpty()
                 else -> ""
             }
+            // قابلية الوصول: العنصر التفاعلي يُركَّز بلوحة المفاتيح ويُعلَن كزر.
+            return if (attr.isEmpty()) "" else "$attr tabindex=\"0\" role=\"button\""
         }
 
-        private fun element(src: UiElement, frames: LayoutResult, px: Float, py: Float, depth: Int, sb: StringBuilder) {
+        private fun element(src: UiElement, frames: LayoutResult, px: Float, py: Float, depth: Int, sb: StringBuilder, parent: Parent) {
             val e = ElementState.resolved(src)
             val fr = frames.frameOf(e.id) ?: return
             val n = ++counter
             val cls = "e$n"
             val rules = ArrayList<String>()
-            rules += "inset-inline-start:${f(fr.x - px)}px"
-            rules += "top:${f(fr.y - py)}px"
-            rules += "width:${f(fr.w)}px"
-            rules += "height:${f(fr.h)}px"
+            if (fluid && parent.flex) flexItem(e, parent, rules)
+            else {
+                rules += "inset-inline-start:${f(fr.x - px)}px"
+                rules += "top:${f(fr.y - py)}px"
+                rules += "width:${f(fr.w)}px"
+                rules += "height:${f(fr.h)}px"
+            }
             val bgRaw = e.prop(PropertyKeys.BG_COLOR)
             val bg = if (Tokens.isColorRef(bgRaw) || visible(bgRaw)) color(bgRaw) else null
             if (bg != null && e.type != ElementTypes.DIVIDER) rules += "background:$bg"
@@ -235,7 +329,9 @@ object DesktopHtmlExporter {
                     if (e.children.isEmpty()) sb.append("$ind<div $attrs></div>\n")
                     else {
                         sb.append("$ind<div $attrs>\n")
-                        for (c in e.children) element(c, frames, fr.x, fr.y, depth + 1, sb)
+                        val me = Parent(e.childLayout) { k -> e.prop(k) }
+                        if (fluid && me.flex) flexContainer(me, rules)
+                        for (c in e.children) element(c, frames, fr.x, fr.y, depth + 1, sb, me)
                         sb.append("$ind</div>\n")
                     }
                 }
@@ -249,7 +345,7 @@ object DesktopHtmlExporter {
             append("  <meta charset=\"utf-8\">\n  <meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">\n")
             append("  <title>${esc(project.name)}</title>\n")
             append("  <link rel=\"stylesheet\" href=\"css/tokens.css\">\n  <link rel=\"stylesheet\" href=\"css/styles.css\">\n")
-            append("</head>\n<body>\n")
+            append("</head>\n<body${if (o.fluid) " data-fluid" else ""}>\n")
             if (o.script != Script.NONE) {
                 append("  <header class=\"toolbar\">\n")
                 append("    <button type=\"button\" id=\"toggle-theme\">Dark / Light</button>\n")
@@ -288,6 +384,7 @@ object DesktopHtmlExporter {
             append("button.el, input.el { border: 0; font-family: inherit; }\n")
             append("input.el { padding-inline: 8px; outline: none; }\n")
             append("[data-nav], [data-back], [data-href] { cursor: pointer; }\n")
+            append("[data-nav]:focus-visible, [data-back]:focus-visible, [data-href]:focus-visible { outline: 2px solid var(--c-primary); outline-offset: 2px; }\n")
             append("button.el:hover { filter: brightness(1.08); }\nbutton.el:active { filter: brightness(.9); }\n")
             append("input.el:focus { box-shadow: 0 0 0 2px var(--c-primary); }\n")
             append(css)
@@ -302,7 +399,7 @@ object DesktopHtmlExporter {
             if (o.script != Script.NONE) append("- `js/app.js`: تفاعلات المعاينة (تنقل، رجوع، ثيم، اتجاه، ملاءمة النافذة).\n")
             if (o.script == Script.TS) append("- `src/app.ts` و`tsconfig.json`: النسخة المكتوبة بـ TypeScript (`npx tsc` تُنتج js/app.js).\n")
             if (missing.isNotEmpty()) append("\n## صور ناقصة\nضع هذه الملفات في مجلد `assets/`: ${missing.joinToString("، ")}\n")
-            append("\n## قيود\n- التخطيط مطلق المواضع بقياسات المحرر، وتُلاءَم الشاشة مع النافذة بالتحجيم.\n- الأيقونات رسوم SVG خطية بسيطة؛ استبدلها بمجموعة أيقونات تختارها إن أردت.\n- الكتل والسكربتات في المحرر لا تُصدَّر.\n")
+            append("\n## قيود\n${if (o.fluid) "- التخطيط متجاوب (flex) لحاويات العمود والصف، وبقية الحاويات مطلقة المواضع بقياسات المحرر.\n" else "- التخطيط مطلق المواضع بقياسات المحرر، وتُلاءَم الشاشة مع النافذة بالتحجيم.\n"}- الأيقونات رسوم SVG خطية بسيطة؛ استبدلها بمجموعة أيقونات تختارها إن أردت.\n- الكتل والسكربتات في المحرر لا تُصدَّر.\n")
         }
     }
 
@@ -333,7 +430,7 @@ object DesktopHtmlExporter {
 
   function fit()⟦: void⟧ {
     var current = screens.filter(function (s) { return !s.hidden; })[0];
-    if (!current) { return; }
+    if (!current || document.body.hasAttribute('data-fluid')) { return; }
     current.style.transform = 'none';
     var scale = Math.min(1, (window.innerWidth - 32) / current.offsetWidth);
     current.style.transform = scale < 1 ? 'scale(' + scale + ')' : 'none';
@@ -353,6 +450,15 @@ object DesktopHtmlExporter {
     if (target.hasAttribute('data-nav')) { show(target.getAttribute('data-nav')⟦ as string⟧, true); }
     else if (target.hasAttribute('data-back')) { var prev = history.pop(); if (prev) { show(prev, false); } }
     else if (target.hasAttribute('data-href')) { window.open(target.getAttribute('data-href')⟦ as string⟧, '_blank'); }
+  });
+
+  document.addEventListener('keydown', function (ev) {
+    var t = ev.target⟦ as HTMLElement⟧;
+    var key = ev.key;
+    if ((key === 'Enter' || key === ' ') && t.matches && t.matches('[data-nav],[data-back],[data-href]') && t.tagName !== 'BUTTON') {
+      ev.preventDefault();
+      t.click();
+    }
   });
 
   var root = document.documentElement;

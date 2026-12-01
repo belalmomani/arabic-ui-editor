@@ -52,9 +52,10 @@ import kotlinx.coroutines.withContext
 fun WindowsExportDialog(project: Project, onDismiss: () -> Unit) {
     var rtl by rememberSaveable { mutableStateOf(true) }
     var scriptIndex by rememberSaveable { mutableStateOf(1) } // 0 بلا، 1 JS، 2 TS
+    var fluid by rememberSaveable { mutableStateOf(false) }
     val script = DesktopHtmlExporter.Script.values()[scriptIndex]
-    val options = WindowsProjectExporter.Options(script, rtl)
-    val code = remember(project, rtl, scriptIndex) { WindowsProjectExporter.preview(project, options) }
+    val options = WindowsProjectExporter.Options(script, rtl, fluid)
+    val code = remember(project, rtl, scriptIndex, fluid) { WindowsProjectExporter.preview(project, options) }
     val context = LocalContext.current
     val scope = rememberCoroutineScope()
     val imagesDir = com.arabicuieditor.ui.editor.canvas.LocalImageDir.current
@@ -97,6 +98,7 @@ fun WindowsExportDialog(project: Project, onDismiss: () -> Unit) {
                         FilterChip(selected = scriptIndex == 1, onClick = { scriptIndex = 1 }, label = { Text("JavaScript") }, modifier = Modifier.testTag("win_script_js"))
                         FilterChip(selected = scriptIndex == 2, onClick = { scriptIndex = 2 }, label = { Text("TypeScript") }, modifier = Modifier.testTag("win_script_ts"))
                     }
+                    FilterChip(selected = fluid, onClick = { fluid = !fluid }, label = { Text(stringResource(R.string.win_fluid)) }, modifier = Modifier.testTag("win_fluid"))
                 }
                 AppButton(
                     onClick = { zipLauncher.launch(WindowsProjectExporter.zipName(project)) },
