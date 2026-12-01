@@ -8,6 +8,7 @@ import com.arabicuieditor.data.model.ElementTypes
 import com.arabicuieditor.data.model.FontWeights
 import com.arabicuieditor.data.model.Interactions
 import com.arabicuieditor.data.model.Project
+import com.arabicuieditor.data.model.Platforms
 import com.arabicuieditor.data.model.PropertyKeys
 import com.arabicuieditor.data.model.PropertyRegistry
 import com.arabicuieditor.data.model.ScreenOps
@@ -30,13 +31,19 @@ object AiProject {
     private const val MAX_DEPTH = 6
 
     /** النص الذي ينسخه المستخدم؛ [idea] وصف فكرته بكلماته. */
-    fun prompt(idea: String): String = buildString {
-        appendLine("أنت مصمّم واجهات تطبيقات. صمّم تطبيقًا بالعربية (واجهات من اليمين إلى اليسار) حسب فكرتي في نهاية الرسالة.")
+    fun prompt(idea: String, platform: String = Platforms.ANDROID): String = buildString {
+        when (platform) {
+            Platforms.WINDOWS -> appendLine("أنت مصمّم واجهات برامج سطح المكتب لنظام Windows. صمّم واجهة برنامج بالعربية (من اليمين إلى اليسار)، نافذتها 1280×720، حسب فكرتي في نهاية الرسالة. هذا تصميم واجهة فقط وليس برنامجًا كاملًا.")
+            Platforms.BOTH -> appendLine("أنت مصمّم واجهات. صمّم النسختين معًا بالعربية (من اليمين إلى اليسار) حسب فكرتي في نهاية الرسالة: تطبيق Android بشاشات هاتف 360×640، وبرنامج Windows بنوافذ 1280×720، وبهوية واحدة متناسقة.")
+            else -> appendLine("أنت مصمّم واجهات تطبيقات. صمّم تطبيقًا بالعربية (واجهات من اليمين إلى اليسار) حسب فكرتي في نهاية الرسالة.")
+        }
         appendLine()
         appendLine("أعطني الرد كاملًا على شكل JSON واحد فقط: بلا شرح، وبلا علامات ``` ، وبلا أي نص قبله أو بعده.")
         appendLine()
         appendLine("الصيغة:")
-        appendLine("""{"name":"اسم التطبيق","screens":[{"name":"اسم الشاشة","layout":"column","elements":[ ... ]}]}""")
+        if (platform == Platforms.BOTH) appendLine("""{"name":"اسم التطبيق","screens":[{"name":"اسم الشاشة","platform":"android","layout":"column","elements":[ ... ]},{"name":"اسم النافذة","platform":"windows","layout":"column","elements":[ ... ]}]}""")
+        else appendLine("""{"name":"اسم التطبيق","screens":[{"name":"اسم الشاشة","layout":"column","elements":[ ... ]}]}""")
+        if (platform == Platforms.BOTH) appendLine("- platform (إلزامي لكل شاشة): android لشاشات الهاتف أو windows لنوافذ الحاسوب")
         appendLine()
         appendLine("كل عنصر كائن فيه:")
         appendLine("- type (إلزامي): text أو button أو image أو input أو container أو card أو divider أو spacer أو list")
@@ -48,10 +55,14 @@ object AiProject {
         appendLine("- go: اسم شاشة ينتقل إليها عند النقر (يجب أن يطابق اسم شاشة موجودة تمامًا)، أو back: true للرجوع")
         appendLine()
         appendLine("قواعد:")
-        appendLine("- من 2 إلى 6 شاشات، وكل شاشة من 4 إلى 15 عنصرًا. اجعل الواجهة نظيفة ومتناسقة ولونها الأساسي #23866B.")
+        when (platform) {
+            Platforms.WINDOWS -> appendLine("- من 2 إلى 6 نوافذ، وكل نافذة من 6 إلى 25 عنصرًا موزّعة بعرض النافذة (شريط جانبي، جدول، بطاقات...). اجعل الواجهة نظيفة ومتناسقة ولونها الأساسي #23866B.")
+            Platforms.BOTH -> appendLine("- من 2 إلى 4 شاشات Android (كل منها من 4 إلى 15 عنصرًا) ومن 2 إلى 4 نوافذ Windows (كل منها من 6 إلى 25 عنصرًا). اجعل الواجهتين متناسقتين ولونهما الأساسي #23866B.")
+            else -> appendLine("- من 2 إلى 6 شاشات، وكل شاشة من 4 إلى 15 عنصرًا. اجعل الواجهة نظيفة ومتناسقة ولونها الأساسي #23866B.")
+        }
         appendLine("- اكتب كل النصوص بالعربية الفصحى المبسّطة وبمحتوى واقعي (لا تكتب «نص هنا»).")
         appendLine("- لا تستعمل صورًا حقيقية: استعمل عنصر image ببساطة وسيضع المستخدم الصورة لاحقًا.")
-        appendLine("- اربط الأزرار بين الشاشات باستعمال go.")
+        appendLine("- اربط الأزرار بين الشاشات باستعمال go" + if (platform == Platforms.BOTH) " (داخل المنصة نفسها فقط)." else ".")
         appendLine()
         appendLine("مثال مختصر:")
         appendLine(EXAMPLE)
@@ -80,7 +91,7 @@ object AiProject {
     }
 
     /** يحوّل ردّ الشات إلى مشروع جديد، أو null إن لم يكن فيه شاشة واحدة صالحة. */
-    fun parse(reply: String, now: Long = System.currentTimeMillis()): Project? {
+    fun parse(reply: String, now: Long = System.currentTimeMillis(), platform: String = Platforms.ANDROID, tech: String = ""): Project? {
         val root = extractJson(reply) ?: return null
         val screensJson = root.optJSONArray("screens") ?: return null
         val budget = intArrayOf(MAX_ELEMENTS)
@@ -95,20 +106,35 @@ object AiProject {
                 "row" -> ChildLayout.ROW
                 else -> ChildLayout.COLUMN
             }
+            // منصة الشاشة: في المشترك من حقل platform (windows/desktop) وإلا Android؛ وإلا منصة المشروع.
+            val screenPlatform = when (platform) {
+                Platforms.BOTH -> sj.optString("platform").lowercase().let { if (it == "windows" || it == "desktop") Platforms.WINDOWS else Platforms.ANDROID }
+                else -> platform
+            }
+            val desktop = screenPlatform == Platforms.WINDOWS
+            val pad = if (desktop) "24" else "16"
             val props = if (layout == ChildLayout.ABSOLUTE) emptyMap() else mapOf(
-                PropertyKeys.CHILD_ALIGN_H to Aligns.CENTER,
-                PropertyKeys.SPACING to "12",
-                PropertyKeys.PADDING_START to "16", PropertyKeys.PADDING_TOP to "16",
-                PropertyKeys.PADDING_END to "16", PropertyKeys.PADDING_BOTTOM to "16"
+                PropertyKeys.CHILD_ALIGN_H to (if (desktop) Aligns.START else Aligns.CENTER),
+                PropertyKeys.SPACING to (if (desktop) "16" else "12"),
+                PropertyKeys.PADDING_START to pad, PropertyKeys.PADDING_TOP to pad,
+                PropertyKeys.PADDING_END to pad, PropertyKeys.PADDING_BOTTOM to pad
             )
-            screens += UiScreen(id = newId(), name = name, elements = elements, childLayout = layout, properties = props)
+            val base = Platforms.newScreen(name, screenPlatform)
+            screens += base.copy(
+                elements = elements, childLayout = layout, properties = props,
+                platform = if (platform == Platforms.BOTH) screenPlatform else ""
+            )
         }
         if (screens.isEmpty()) return null
         val byName = screens.associateBy { it.name }
         val resolved = nav.mapNotNull { (id, target) -> byName[target]?.let { id to it.id } }.toMap()
         val linked = screens.map { s -> s.copy(elements = s.elements.map { link(it, resolved) }) }
         val name = root.optString("name").trim().take(60).ifEmpty { "مشروع بالذكاء الاصطناعي" }
-        return Project(id = newId(), name = name, createdAt = now, updatedAt = now, screens = linked)
+        val kind = Platforms.normalize(platform)
+        return Project(
+            id = newId(), name = name, createdAt = now, updatedAt = now, screens = linked, platform = kind,
+            uiTech = if (Platforms.hasWindows(kind)) Platforms.normalizeTech(tech).ifEmpty { Platforms.TECH_WINUI } else ""
+        )
     }
 
     private fun link(e: UiElement, targets: Map<String, String>): UiElement {

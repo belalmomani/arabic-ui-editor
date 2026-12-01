@@ -258,10 +258,14 @@ class EditorViewModel(app: Application, handle: SavedStateHandle) : AndroidViewM
 
     // ---- إدارة الشاشات ----
 
-    fun addScreen() {
+    /** يضيف شاشة؛ [platform] (للمشروع المشترك) وإلا تتبع منصة الشاشة الحالية، فتنال حجم منصتها. */
+    fun addScreen(platform: String? = null) {
         val project = readyProject() ?: return
         val base = getApplication<Application>().getString(R.string.editor_new_screen_name, project.screens.size + 1)
-        val screen = UiScreen(id = newId(), name = ScreenOps.uniqueName(project.screens, base))
+        val current = project.screens.firstOrNull { it.id == _currentScreenId.value }
+        val plat = platform ?: com.arabicuieditor.data.model.Platforms.ofScreen(project, current)
+        var screen = com.arabicuieditor.data.model.Platforms.newScreen(ScreenOps.uniqueName(project.screens, base), plat)
+        if (project.platform == com.arabicuieditor.data.model.Platforms.BOTH) screen = screen.copy(platform = plat)
         edit { it.copy(screens = it.screens + screen) }
         _currentScreenId.value = screen.id
         _selectedId.value = null
@@ -270,9 +274,12 @@ class EditorViewModel(app: Application, handle: SavedStateHandle) : AndroidViewM
     /** يضيف شاشات قالب إلى المشروع (لا يمسّ الموجود) وينتقل إلى أولاها. خطوة تراجع واحدة. */
     fun addTemplate(template: com.arabicuieditor.data.model.AppTemplate) {
         val project = readyProject() ?: return
-        val added = if (project.platform == com.arabicuieditor.data.model.Platforms.WINDOWS)
+        val current = project.screens.firstOrNull { it.id == _currentScreenId.value }
+        val plat = com.arabicuieditor.data.model.Platforms.ofScreen(project, current)
+        val built = if (plat == com.arabicuieditor.data.model.Platforms.WINDOWS)
             com.arabicuieditor.data.model.WindowsTemplates.build(template, project.screens) { str(it) }
         else com.arabicuieditor.data.model.Templates.build(template, project.screens) { str(it) }
+        val added = if (project.platform == com.arabicuieditor.data.model.Platforms.BOTH) built.map { it.copy(platform = plat) } else built
         if (added.isEmpty()) return
         edit { it.copy(screens = it.screens + added) }
         _currentScreenId.value = added.first().id

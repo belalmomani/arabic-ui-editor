@@ -45,8 +45,15 @@ import com.arabicuieditor.data.planner.PlanKind
 
 /** «مخطِّط التطبيق»: نوع ← مزايا ← هوية ← خريطة الشاشات ← مشروع جاهز بلا ذكاء اصطناعي. */
 @Composable
-fun PlannerDialog(onCreate: (AppPlan) -> Unit, onDismiss: () -> Unit) {
+fun PlannerDialog(
+    onCreate: (AppPlan) -> Unit,
+    onDismiss: () -> Unit,
+    /** مشروع مشترك: يُضاف إلى نوع Android قالب Windows يُختار هنا، ويُستدعى [onCreateShared] عند الإنشاء. */
+    shared: Boolean = false,
+    onCreateShared: (AppPlan, String) -> Unit = { _, _ -> }
+) {
     val context = LocalContext.current
+    var winId by rememberSaveable { mutableStateOf(com.arabicuieditor.data.planner.WindowsPlanner.kinds.first().id) }
     var kindName by rememberSaveable { mutableStateOf(PlanKind.RESTAURANT.name) }
     var name by rememberSaveable { mutableStateOf("") }
     var featureNames by rememberSaveable { mutableStateOf(PlanKind.RESTAURANT.defaults.map { it.name }) }
@@ -55,6 +62,8 @@ fun PlannerDialog(onCreate: (AppPlan) -> Unit, onDismiss: () -> Unit) {
     val kind = PlanKind.valueOf(kindName)
     val plan = AppPlan(kind, name, featureNames.map { PlanFeature.valueOf(it) }.toSet(), primary)
     val map = AppPlanner.screenNames(plan) { context.getString(it) }
+    val winTemplate = com.arabicuieditor.data.planner.WindowsPlanner.template(winId)
+    val winMap = com.arabicuieditor.data.planner.WindowsPlanner.screenNames(winTemplate) { context.getString(it) }
 
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -71,6 +80,19 @@ fun PlannerDialog(onCreate: (AppPlan) -> Unit, onDismiss: () -> Unit) {
                             label = { Text(stringResource(k.labelRes)) },
                             modifier = Modifier.testTag("planner_kind_${k.name}")
                         )
+                    }
+                }
+                if (shared) {
+                    Text(stringResource(R.string.planner_windows_kind), style = MaterialTheme.typography.titleSmall)
+                    Row(Modifier.horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        com.arabicuieditor.data.planner.WindowsPlanner.kinds.forEach { t ->
+                            FilterChip(
+                                selected = t.id == winId,
+                                onClick = { winId = t.id },
+                                label = { Text(stringResource(t.labelRes)) },
+                                modifier = Modifier.testTag("planner_win_${t.id}")
+                            )
+                        }
                     }
                 }
                 OutlinedTextField(
@@ -110,11 +132,15 @@ fun PlannerDialog(onCreate: (AppPlan) -> Unit, onDismiss: () -> Unit) {
                     style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("planner_map")
                 )
                 Text(stringResource(R.string.planner_count, map.size), style = MaterialTheme.typography.bodySmall)
+                if (shared) {
+                    Text(stringResource(R.string.planner_windows_map), style = MaterialTheme.typography.titleSmall)
+                    Text(winMap.joinToString("  ←  "), style = MaterialTheme.typography.bodyMedium, modifier = Modifier.testTag("planner_win_map"))
+                }
                 if (name.isBlank()) Text(stringResource(R.string.planner_name_required), style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.error)
             }
         },
         confirmButton = {
-            TextButton(onClick = { onCreate(plan); onDismiss() }, enabled = name.isNotBlank(), modifier = Modifier.testTag("planner_create")) {
+            TextButton(onClick = { if (shared) onCreateShared(plan, winId) else onCreate(plan); onDismiss() }, enabled = name.isNotBlank(), modifier = Modifier.testTag("planner_create")) {
                 Text(stringResource(R.string.planner_create))
             }
         },

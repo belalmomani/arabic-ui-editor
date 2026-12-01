@@ -132,6 +132,7 @@ fun EditorScreen(
     var playing by rememberSaveable { mutableStateOf(false) }
     var darkPreview by rememberSaveable { mutableStateOf(false) }
     var exporting by rememberSaveable { mutableStateOf(false) }
+    var exportPlatform by rememberSaveable { mutableStateOf<String?>(null) }
 
     Box(Modifier.fillMaxSize()) {
     Scaffold(
@@ -212,14 +213,21 @@ fun EditorScreen(
         CompositionLocalProvider(
             com.arabicuieditor.ui.editor.canvas.LocalImageDir provides viewModel.imagesDir
         ) {
-            if (ready.project.platform == com.arabicuieditor.data.model.Platforms.WINDOWS) {
-                WindowsExportDialog(project = ready.project, onDismiss = { exporting = false })
+            val both = ready.project.platform == com.arabicuieditor.data.model.Platforms.BOTH
+            val closeExport = { exporting = false; exportPlatform = null }
+            if (both && exportPlatform == null) {
+                ExportPlatformDialog(project = ready.project, onPick = { exportPlatform = it }, onDismiss = closeExport)
             } else {
-                ExportCodeDialog(
-                    project = ready.project,
-                    currentScreenId = currentScreenId,
-                    onDismiss = { exporting = false }
-                )
+                val exportProject = if (both) com.arabicuieditor.data.model.Platforms.forPlatform(ready.project, exportPlatform ?: com.arabicuieditor.data.model.Platforms.ANDROID) else ready.project
+                if (exportProject.platform == com.arabicuieditor.data.model.Platforms.WINDOWS) {
+                    WindowsExportDialog(project = exportProject, onDismiss = closeExport)
+                } else {
+                    ExportCodeDialog(
+                        project = exportProject,
+                        currentScreenId = currentScreenId?.takeIf { id -> exportProject.screens.any { it.id == id } },
+                        onDismiss = closeExport
+                    )
+                }
             }
         }
     }
@@ -345,7 +353,8 @@ private fun EditorContent(
                     project = project,
                     currentId = screen.id,
                     onSelect = viewModel::selectScreen,
-                    onAdd = viewModel::addScreen
+                    onAdd = { viewModel.addScreen() },
+                    onAddPlatform = { viewModel.addScreen(it) }
                 )
             }
             if (saveFailed) {
@@ -452,7 +461,7 @@ private fun EditorContent(
                                         if (editable) "" else " · " + stringResource(R.string.preview_label),
                                     "preview_pill"
                                 ) {
-                                    val (nw, nh) = PreviewSizes.next(screen.width, screen.height, previewW, previewH, PreviewSizes.forPlatform(project.platform))
+                                    val (nw, nh) = PreviewSizes.next(screen.width, screen.height, previewW, previewH, PreviewSizes.forPlatform(com.arabicuieditor.data.model.Platforms.ofScreen(project, screen)))
                                     val toBase = nw == screen.width && nh == screen.height
                                     viewModel.setPreviewSize(if (toBase) 0f else nw, if (toBase) 0f else nh)
                                 }
@@ -571,7 +580,7 @@ private fun EditorContent(
                                     onRenameUser = viewModel::renameUserComponent,
                                     onDeleteUser = viewModel::deleteUserComponent,
                                     onUseTemplate = viewModel::addTemplate,
-                                    platform = project.platform
+                                    platform = com.arabicuieditor.data.model.Platforms.ofScreen(project, screen)
                                 )
 
                                 BottomTab.PROPERTIES -> PropertiesPanel(
@@ -698,7 +707,7 @@ private fun EditorContent(
                                     },
                                     snapObjects = project.snapObjects,
                                     gridSize = project.gridSize,
-                                    platform = project.platform,
+                                    platform = com.arabicuieditor.data.model.Platforms.ofScreen(project, screen),
                                     onSetSnapObjects = viewModel::setSnapObjects,
                                     onSetGrid = viewModel::setGridSize,
                                     modifier = Modifier.fillMaxSize()
@@ -868,8 +877,10 @@ private fun ScreenTabs(
     project: Project,
     currentId: String,
     onSelect: (String) -> Unit,
-    onAdd: () -> Unit
+    onAdd: () -> Unit,
+    onAddPlatform: (String) -> Unit = {}
 ) {
+    val shared = project.platform == com.arabicuieditor.data.model.Platforms.BOTH
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -883,12 +894,24 @@ private fun ScreenTabs(
                 selected = s.id == currentId,
                 onClick = { onSelect(s.id) },
                 label = {
-                    Text((if (s.id == project.effectiveStartScreenId) "★ " else "") + s.name, maxLines = 1)
+                    val tag = if (!shared) "" else if (com.arabicuieditor.data.model.Platforms.ofScreen(project, s) == com.arabicuieditor.data.model.Platforms.WINDOWS) "🖥 " else "📱 "
+                    Text((if (s.id == project.effectiveStartScreenId) "★ " else "") + tag + s.name, maxLines = 1)
                 },
                 modifier = Modifier.testTag("screen_tab_${s.id}")
             )
         }
-        AssistChip(
+        if (shared) {
+            AssistChip(
+                onClick = { onAddPlatform(com.arabicuieditor.data.model.Platforms.ANDROID) },
+                label = { Text(stringResource(R.string.editor_add_screen_android)) },
+                modifier = Modifier.testTag("add_screen_android")
+            )
+            AssistChip(
+                onClick = { onAddPlatform(com.arabicuieditor.data.model.Platforms.WINDOWS) },
+                label = { Text(stringResource(R.string.editor_add_screen_windows)) },
+                modifier = Modifier.testTag("add_screen_windows")
+            )
+        } else AssistChip(
             onClick = onAdd,
             label = { Text(stringResource(R.string.editor_add_screen)) }
         )

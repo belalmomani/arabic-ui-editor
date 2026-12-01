@@ -122,6 +122,7 @@ object ProjectJsonCodec {
         put("height", s.height.toDouble())
         put("childLayout", s.childLayout.name.lowercase())
         put("properties", mapToJson(s.properties))
+        if (s.platform.isNotEmpty()) put("platform", s.platform)
         put("elements", JSONArray().also { arr -> s.elements.forEach { arr.put(elementToJson(it)) } })
     }
 
@@ -172,7 +173,8 @@ object ProjectJsonCodec {
         height = o.optDouble("height", 640.0).toFloat(),
         elements = o.optJSONArray("elements").mapObjects { elementFromJson(it) },
         childLayout = enumOrDefault(o.optString("childLayout"), ChildLayout.ABSOLUTE),
-        properties = o.optJSONObject("properties").toStringMap()
+        properties = o.optJSONObject("properties").toStringMap(),
+        platform = o.optString("platform").takeIf { it == Platforms.ANDROID || it == Platforms.WINDOWS } ?: ""
     )
 
     internal fun elementFromJson(o: JSONObject): UiElement = UiElement(

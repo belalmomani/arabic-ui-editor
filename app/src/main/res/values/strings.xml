@@ -13,6 +13,18 @@
     <string name="project_name_label">اسم المشروع</string>
     <string name="project_copy_name">نسخة من %1$s</string>
     <string name="default_screen_name">الشاشة الرئيسية</string>
+    <string name="default_window_name">النافذة الرئيسية</string>
+    <string name="platform_both">Android + Windows (مشترك)</string>
+    <string name="platform_both_note">مشروع واحد فيه شاشات Android ونوافذ Windows معًا؛ لكل منهما قوالبه ومكتبته وتصديره.</string>
+    <string name="planner_windows_title">إنشاء تلقائي لبرنامج Windows</string>
+    <string name="planner_windows_kind">قالب Windows</string>
+    <string name="planner_windows_map">نوافذ Windows</string>
+    <string name="editor_add_screen_android">+ شاشة Android</string>
+    <string name="editor_add_screen_windows">+ نافذة Windows</string>
+    <string name="export_platform_title">تصدير أي منصة؟</string>
+    <string name="export_platform_note">يُصدَّر كل خيار شاشات منصته فقط.</string>
+    <string name="export_platform_android">تصدير Android (%d شاشة)</string>
+    <string name="export_platform_windows">تصدير Windows (%d نافذة)</string>
 
     <string name="dialog_new_project_title">مشروع جديد</string>
     <string name="dialog_rename_title">إعادة تسمية المشروع</string>

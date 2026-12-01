@@ -22,7 +22,7 @@ import com.arabicuieditor.R
 @Composable
 fun AppTopBar(
     title: String,
-    onBack: () -> Unit,
+    onBack: (() -> Unit)?,
     actions: @Composable RowScope.() -> Unit = {}
 ) {
     val line = MaterialTheme.colorScheme.outline
@@ -38,7 +38,7 @@ fun AppTopBar(
             drawLine(line, Offset(0f, size.height - 0.5.dp.toPx()), Offset(size.width, size.height - 0.5.dp.toPx()), 1.dp.toPx())
         },
         navigationIcon = {
-            IconButton(onClick = onBack) {
+            if (onBack != null) IconButton(onClick = onBack) {
                 Icon(
                     imageVector = AppIcons.Back,
                     contentDescription = stringResource(R.string.action_back)

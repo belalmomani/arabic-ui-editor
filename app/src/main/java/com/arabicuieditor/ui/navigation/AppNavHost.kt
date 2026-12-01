@@ -9,7 +9,6 @@ import androidx.navigation.navArgument
 import com.arabicuieditor.ui.editor.EditorScreen
 import com.arabicuieditor.ui.projects.ProjectsScreen
 import com.arabicuieditor.ui.screens.AboutScreen
-import com.arabicuieditor.ui.screens.HomeScreen
 import com.arabicuieditor.ui.projects.SetupScreen
 import com.arabicuieditor.ui.projects.FillScreen
 
@@ -19,15 +18,9 @@ fun AppNavHost() {
 
     NavHost(navController = navController, startDestination = Routes.HOME) {
         composable(Routes.HOME) {
-            HomeScreen(
-                onOpenProject = { id -> navController.navigate(Routes.editor(id)) },
-                onOpenProjects = { navController.navigate(Routes.PROJECTS) },
-                onOpenAbout = { navController.navigate(Routes.ABOUT) }
-            )
-        }
-        composable(Routes.PROJECTS) {
+            // الشاشة الرئيسية هي قائمة المشاريع نفسها مع لوحة الإنشاء (المنصة والتقنية) في أعلاها.
             ProjectsScreen(
-                onBack = { navController.popBackStack() },
+                onOpenAbout = { navController.navigate(Routes.ABOUT) },
                 onOpenProject = { id -> navController.navigate(Routes.editor(id)) },
                 onOpenSetup = { id -> navController.navigate(Routes.setup(id)) },
                 onOpenFill = { id -> navController.navigate(Routes.fill(id)) }
@@ -56,7 +49,7 @@ fun AppNavHost() {
                 projectId = id,
                 onBack = { navController.popBackStack() },
                 onOpenEditor = {
-                    navController.navigate(Routes.editor(id)) { popUpTo(Routes.PROJECTS) }
+                    navController.navigate(Routes.editor(id)) { popUpTo(Routes.HOME) }
                 }
             )
         }

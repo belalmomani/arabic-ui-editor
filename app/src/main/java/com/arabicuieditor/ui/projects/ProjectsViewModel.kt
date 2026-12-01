@@ -107,9 +107,13 @@ class ProjectsViewModel(app: Application) : AndroidViewModel(app) {
 
     fun create(name: String, onCreated: (String) -> Unit, platform: String = com.arabicuieditor.data.model.Platforms.ANDROID, uiTech: String = "") {
         viewModelScope.launch {
-            val firstScreen = getApplication<Application>().getString(R.string.default_screen_name)
+            val app = getApplication<Application>()
+            val firstScreen = app.getString(R.string.default_screen_name)
+            val windowsScreen = app.getString(R.string.default_window_name)
             try {
-                val project = withContext(Dispatchers.IO) { repository.create(name, firstScreen, platform, uiTech) }
+                val project = withContext(Dispatchers.IO) {
+                    repository.create(name, if (platform == com.arabicuieditor.data.model.Platforms.WINDOWS) windowsScreen else firstScreen, platform, uiTech, windowsScreen)
+                }
                 onCreated(project.id)
             } catch (e: Exception) {
                 _error.value = R.string.error_action_failed
@@ -169,11 +173,55 @@ class ProjectsViewModel(app: Application) : AndroidViewModel(app) {
         }
     }
 
+    /** «الإنشاء التلقائي» لـ Windows: قالب + اسم + لون ← مشروع بنافذة 1280×720 يُفتح في المحرر. */
+    fun createWindowsPlanned(templateId: String, name: String, primary: Int, tech: String, onCreated: (String) -> Unit) {
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            try {
+                val project = withContext(Dispatchers.IO) {
+                    repository.save(
+                        com.arabicuieditor.data.planner.WindowsPlanner.build(
+                            com.arabicuieditor.data.planner.WindowsPlanner.template(templateId), name, primary, tech, { app.getString(it) }
+                        )
+                    )
+                }
+                reload()
+                onCreated(project.id)
+            } catch (e: Exception) {
+                _error.value = R.string.error_action_failed
+            }
+        }
+    }
+
+    /** مشروع مشترك تلقائي: قالب Android من المخطِّط + قالب Windows معًا في مشروع واحد. */
+    fun createSharedPlanned(plan: com.arabicuieditor.data.planner.AppPlan, templateId: String, tech: String, onCreated: (String) -> Unit) {
+        viewModelScope.launch {
+            val app = getApplication<Application>()
+            try {
+                val project = withContext(Dispatchers.IO) {
+                    repository.save(
+                        com.arabicuieditor.data.planner.WindowsPlanner.buildShared(
+                            plan, com.arabicuieditor.data.planner.WindowsPlanner.template(templateId), tech, { app.getString(it) }
+                        )
+                    )
+                }
+                com.arabicuieditor.data.planner.SetupStore.add(app, project.id)
+                reload()
+                onCreated(project.id)
+            } catch (e: Exception) {
+                _error.value = R.string.error_action_failed
+            }
+        }
+    }
+
     /** ينشئ مشروعًا من ردّ الذكاء الاصطناعي الملصوق؛ يعيد النجاح عبر [onDone]. */
-    fun importAi(reply: String, onDone: (Boolean) -> Unit) {
+    fun importAi(
+        reply: String, onDone: (Boolean) -> Unit,
+        platform: String = com.arabicuieditor.data.model.Platforms.ANDROID, tech: String = ""
+    ) {
         viewModelScope.launch {
             val ok = try {
-                withContext(Dispatchers.IO) { repository.importAi(reply) } != null
+                withContext(Dispatchers.IO) { repository.importAi(reply, platform, tech) } != null
             } catch (e: Exception) {
                 false
             }

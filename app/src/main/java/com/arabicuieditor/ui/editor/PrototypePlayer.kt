@@ -146,7 +146,7 @@ fun PrototypePlayer(
                 enabled = nav.history.isNotEmpty(),
                 modifier = Modifier.testTag("proto_back")
             ) { Text(stringResource(R.string.proto_back), color = if (nav.history.isNotEmpty()) Palette.Primary else Palette.TextSecondary) }
-            if (project.platform == com.arabicuieditor.data.model.Platforms.WINDOWS) {
+            if (com.arabicuieditor.data.model.Platforms.ofScreen(project, screen) == com.arabicuieditor.data.model.Platforms.WINDOWS) {
                 TextButton(onClick = { mirror = !mirror }, modifier = Modifier.testTag("proto_rtl")) {
                     Text(stringResource(if (mirror) R.string.proto_ltr else R.string.proto_rtl), color = Palette.Primary)
                 }

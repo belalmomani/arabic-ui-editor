@@ -29,7 +29,11 @@ import com.arabicuieditor.data.ai.AiProject
 
 /** «إنشاء بالذكاء الاصطناعي»: انسخ النص الجاهز إلى أي شات مجاني، ثم الصق الرد هنا. */
 @Composable
-fun AiProjectDialog(onCreate: (reply: String, onDone: (Boolean) -> Unit) -> Unit, onDismiss: () -> Unit) {
+fun AiProjectDialog(
+    onCreate: (reply: String, onDone: (Boolean) -> Unit) -> Unit,
+    onDismiss: () -> Unit,
+    platform: String = com.arabicuieditor.data.model.Platforms.ANDROID
+) {
     val clipboard = LocalClipboardManager.current
     var idea by rememberSaveable { mutableStateOf("") }
     var reply by rememberSaveable { mutableStateOf("") }
@@ -50,10 +54,10 @@ fun AiProjectDialog(onCreate: (reply: String, onDone: (Boolean) -> Unit) -> Unit
                     minLines = 2, modifier = Modifier.fillMaxWidth().testTag("ai_idea")
                 )
                 OutlinedButton(
-                    onClick = { clipboard.setText(AnnotatedString(AiProject.prompt(idea))); copied = true },
+                    onClick = { clipboard.setText(AnnotatedString(AiProject.prompt(idea, platform))); copied = true },
                     enabled = idea.isNotBlank(), modifier = Modifier.fillMaxWidth().testTag("ai_copy")
                 ) { Text(stringResource(if (copied) R.string.ai_copied else R.string.ai_copy)) }
-                AiAutoSection(prompt = AiProject.prompt(idea), enabled = idea.isNotBlank()) { reply = it.take(200_000); failed = false }
+                AiAutoSection(prompt = AiProject.prompt(idea, platform), enabled = idea.isNotBlank()) { reply = it.take(200_000); failed = false }
                 Text(stringResource(R.string.ai_step2), style = MaterialTheme.typography.titleSmall)
                 OutlinedTextField(
                     value = reply, onValueChange = { reply = it.take(200_000); failed = false },

@@ -47,5 +47,12 @@ object PreviewSizes {
 }
 
 /** حجم المعاينة الفعلي للشاشة: المحفوظ في المشروع إن وُجد، وإلا حجم تصميم الشاشة. */
-fun Project.previewSizeFor(screen: UiScreen): Pair<Float, Float> =
-    if (previewWidth > 0f && previewHeight > 0f) previewWidth to previewHeight else screen.width to screen.height
+fun Project.previewSizeFor(screen: UiScreen): Pair<Float, Float> {
+    if (!(previewWidth > 0f && previewHeight > 0f)) return screen.width to screen.height
+    // المشروع المشترك: المعاينة المحفوظة تخص منصة واحدة، فلا تُطبَّق على شاشة منصة أخرى.
+    if (platform == com.arabicuieditor.data.model.Platforms.BOTH) {
+        val list = PreviewSizes.forPlatform(com.arabicuieditor.data.model.Platforms.ofScreen(this, screen))
+        if (list.none { it.width == previewWidth && it.height == previewHeight }) return screen.width to screen.height
+    }
+    return previewWidth to previewHeight
+}

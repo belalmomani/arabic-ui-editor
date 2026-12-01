@@ -73,7 +73,9 @@ data class UiScreen(
     val elements: List<UiElement> = emptyList(),
     /** تخطيط جذر الشاشة؛ خصائصه (محاذاة، مسافات...) في [properties] بمفاتيح [PropertyKeys] نفسها. */
     val childLayout: ChildLayout = ChildLayout.ABSOLUTE,
-    val properties: Map<String, String> = emptyMap()
+    val properties: Map<String, String> = emptyMap(),
+    /** منصة الشاشة داخل مشروع مشترك ([Platforms.BOTH]) فقط؛ فارغ = منصة المشروع نفسه. */
+    val platform: String = ""
 )
 
 /**
@@ -167,6 +169,8 @@ fun newElement(type: String, x: Float, y: Float, label: String): UiElement {
 object Platforms {
     const val ANDROID = "android"
     const val WINDOWS = "windows"
+    /** مشروع مشترك: فيه شاشات Android وشاشات Windows معًا (لكل شاشة منصتها). */
+    const val BOTH = "both"
 
     const val TECH_WINUI = "winui"
     const val TECH_WPF = "wpf"
@@ -178,8 +182,37 @@ object Platforms {
     const val WINDOWS_WIDTH = 1280f
     const val WINDOWS_HEIGHT = 720f
 
-    fun normalize(platform: String?): String = if (platform == WINDOWS) WINDOWS else ANDROID
+    fun normalize(platform: String?): String = when (platform) { WINDOWS -> WINDOWS; BOTH -> BOTH; else -> ANDROID }
     fun normalizeTech(tech: String?): String = if (tech in WINDOWS_TECHS) tech!! else ""
+
+    /** هل يحوي المشروع شاشات Windows (مشروع Windows أو مشترك)؟ */
+    fun hasWindows(platform: String): Boolean = platform == WINDOWS || platform == BOTH
+
+    /** المنصة الفعلية لشاشة: في المشروع المشترك منصة الشاشة نفسها، وإلا منصة المشروع. */
+    fun ofScreen(project: Project, screen: UiScreen?): String = when (project.platform) {
+        BOTH -> if (screen?.platform == WINDOWS) WINDOWS else ANDROID
+        else -> project.platform
+    }
+
+    /** شاشات منصة معيّنة (في غير المشترك: كل الشاشات). */
+    fun screensOf(project: Project, platform: String): List<UiScreen> =
+        if (project.platform == BOTH) project.screens.filter { ofScreen(project, it) == platform } else project.screens
+
+    /**
+     * نسخة من المشروع لمنصة واحدة (للتصدير): في المشترك تبقى شاشات تلك المنصة فقط.
+     * غير المشترك يعود كما هو.
+     */
+    fun forPlatform(project: Project, platform: String): Project {
+        if (project.platform != BOTH) return project
+        val screens = screensOf(project, platform)
+        val start = project.startScreenId?.takeIf { id -> screens.any { it.id == id } }
+        return project.copy(platform = platform, screens = screens, startScreenId = start)
+    }
+
+    /** حجم الشاشة الأولى الافتراضي لمنصة. */
+    fun newScreen(name: String, platform: String): UiScreen =
+        if (platform == WINDOWS) UiScreen(id = newId(), name = name, width = WINDOWS_WIDTH, height = WINDOWS_HEIGHT)
+        else UiScreen(id = newId(), name = name)
 }
 
 /** ينشئ مشروعًا جديدًا بشاشة أولى فارغة. مشاريع Windows تبدأ بنافذة 1280×720. */
@@ -188,18 +221,26 @@ fun newProject(
     firstScreenName: String,
     now: Long = System.currentTimeMillis(),
     platform: String = Platforms.ANDROID,
-    uiTech: String = ""
+    uiTech: String = "",
+    /** اسم شاشة Windows الأولى في المشروع المشترك. */
+    windowsScreenName: String = firstScreenName
 ): Project {
-    val windows = platform == Platforms.WINDOWS
-    val screen = if (windows) UiScreen(id = newId(), name = firstScreenName, width = Platforms.WINDOWS_WIDTH, height = Platforms.WINDOWS_HEIGHT)
-    else UiScreen(id = newId(), name = firstScreenName)
+    val kind = Platforms.normalize(platform)
+    val screens = when (kind) {
+        Platforms.WINDOWS -> listOf(Platforms.newScreen(firstScreenName, Platforms.WINDOWS))
+        Platforms.BOTH -> listOf(
+            Platforms.newScreen(firstScreenName, Platforms.ANDROID).copy(platform = Platforms.ANDROID),
+            Platforms.newScreen(windowsScreenName, Platforms.WINDOWS).copy(platform = Platforms.WINDOWS)
+        )
+        else -> listOf(Platforms.newScreen(firstScreenName, Platforms.ANDROID))
+    }
     return Project(
         id = newId(),
         name = name,
         createdAt = now,
         updatedAt = now,
-        screens = listOf(screen),
-        platform = Platforms.normalize(platform),
-        uiTech = if (windows) Platforms.normalizeTech(uiTech).ifEmpty { Platforms.TECH_WINUI } else ""
+        screens = screens,
+        platform = kind,
+        uiTech = if (Platforms.hasWindows(kind)) Platforms.normalizeTech(uiTech).ifEmpty { Platforms.TECH_WINUI } else ""
     )
 }

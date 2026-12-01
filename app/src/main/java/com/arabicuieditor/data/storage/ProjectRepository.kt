@@ -29,8 +29,11 @@ class ProjectRepository(private val root: File) {
     }
 
     @Synchronized
-    fun create(name: String, firstScreenName: String, platform: String = Platforms.ANDROID, uiTech: String = ""): Project {
-        val project = newProject(cleanName(name), firstScreenName, platform = platform, uiTech = uiTech)
+    fun create(
+        name: String, firstScreenName: String, platform: String = Platforms.ANDROID, uiTech: String = "",
+        windowsScreenName: String = firstScreenName
+    ): Project {
+        val project = newProject(cleanName(name), firstScreenName, platform = platform, uiTech = uiTech, windowsScreenName = windowsScreenName)
         write(project)
         return project
     }
@@ -175,8 +178,8 @@ class ProjectRepository(private val root: File) {
 
     /** ينشئ مشروعًا من ردّ شات (JSON مبسّط، انظر AiProject)؛ null إن لم يصلح. */
     @Synchronized
-    fun importAi(reply: String): Project? {
-        val project = com.arabicuieditor.data.ai.AiProject.parse(reply) ?: return null
+    fun importAi(reply: String, platform: String = Platforms.ANDROID, tech: String = ""): Project? {
+        val project = com.arabicuieditor.data.ai.AiProject.parse(reply, platform = platform, tech = tech) ?: return null
         write(project)
         return project
     }
