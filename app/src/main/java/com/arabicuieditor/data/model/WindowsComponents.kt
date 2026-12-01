@@ -220,7 +220,7 @@ internal object WindowsComponents {
     )
 
     private fun inventoryTable(t: (Int) -> String) = P.column(
-        P.fill(), 300f, spacing = 0, padding = 8, type = ElementTypes.CARD, weight = 1,
+        P.fill(), 312f, spacing = 0, padding = 8, type = ElementTypes.CARD, weight = 1,
         children = listOf(
             invRow(invText(t(R.string.wn_inv_item), muted = true), invText(t(R.string.wn_inv_sku), 100f, true), invText(t(R.string.wn_inv_qty), 70f, true), invText(t(R.string.wn_inv_status), 84f, true), invText(t(R.string.wn_inv_price), 80f, true)),
             P.divider(),
@@ -439,7 +439,7 @@ internal object WindowsComponents {
     )
 
     private fun calAgenda(t: (Int) -> String) = P.column(
-        P.fixed(300f), 596f, spacing = 8, padding = 12, type = ElementTypes.CARD,
+        P.fixed(300f), 576f, spacing = 8, padding = 12, type = ElementTypes.CARD,
         children = listOf(
             P.text(t(R.string.wn_cal_agenda), P.fill(), 32f, 18, bold = true),
             P.divider(),
@@ -452,7 +452,7 @@ internal object WindowsComponents {
     )
 
     private fun calWorkspace(t: (Int) -> String) = P.row(
-        P.fill(), 620f, spacing = 12, padding = 12,
+        P.fill(), 600f, spacing = 12, padding = 12,
         children = listOf(calGrid(t), calAgenda(t))
     )
 
@@ -501,7 +501,7 @@ internal object WindowsComponents {
     )
 
     private fun invoiceWorkspace(t: (Int) -> String) = P.column(
-        P.fill(), 620f, spacing = 12, padding = 12,
+        P.fill(), 600f, spacing = 12, padding = 12,
         children = listOf(invoiceHeader(t), invoiceItems(t), invoiceFooter(t))
     )
 
@@ -524,7 +524,7 @@ internal object WindowsComponents {
     )
 
     private fun kanbanColumn(title: String, tasks: List<Int>, t: (Int) -> String, descs: List<Int>, whos: List<Int>) = P.column(
-        P.fill(), 540f, spacing = 8, padding = 10, type = ElementTypes.CARD, weight = 1,
+        P.fill(), 520f, spacing = 8, padding = 10, type = ElementTypes.CARD, weight = 1,
         children = listOf(
             P.row(
                 P.fill(), 32f, spacing = 8,
@@ -543,7 +543,7 @@ internal object WindowsComponents {
         kanbanColumn(t(R.string.wn_kb_todo), listOf(R.string.wn_kb_t1, R.string.wn_kb_t2, R.string.wn_kb_t3), t, KB_DESCS, KB_WHOS)
 
     private fun kanbanBoard(t: (Int) -> String) = P.row(
-        P.fill(), 540f, spacing = 12,
+        P.fill(), 520f, spacing = 12,
         children = listOf(
             kanbanTodo(t),
             kanbanColumn(t(R.string.wn_kb_doing), listOf(R.string.wn_kb_t4, R.string.wn_kb_t5, R.string.wn_kb_t6), t, KB_DESCS, KB_WHOS),
@@ -552,7 +552,7 @@ internal object WindowsComponents {
     )
 
     private fun kanbanWorkspace(t: (Int) -> String) = P.column(
-        P.fill(), 620f, spacing = 12, padding = 12,
+        P.fill(), 600f, spacing = 12, padding = 12,
         children = listOf(
             P.row(
                 P.fill(), 44f, spacing = 8,
