@@ -1,5 +1,6 @@
 package com.arabicuieditor.data.planner
 
+import com.arabicuieditor.R
 import com.arabicuieditor.data.model.AppTemplate
 import com.arabicuieditor.data.model.DesignSystem
 import com.arabicuieditor.data.model.ElementTree
@@ -29,7 +30,20 @@ object WindowsPlanner {
     /** شاشات القالب بنافذة Windows، واسم التطبيق في شريط العنوان حيث يبدأ القالب بشريط عنوان. */
     fun screens(template: AppTemplate, name: String, text: (Int) -> String): List<UiScreen> {
         val built = WindowsTemplates.build(template, emptyList(), text)
-        return built.mapIndexed { i, s ->
+        val sampleEmail = text(R.string.pc_profile_email)
+        val samplePhone = text(R.string.fill_phone_sample)
+        return built.mapIndexed { i, s0 ->
+            // وسم البريد والهاتف النموذجيين (المفتاح الحر لا يُسجَّل في المكوّنات).
+            var s = s0
+            for (e in ElementTree.flatten(s0.elements)) {
+                val tag = when {
+                    e.type != ElementTypes.TEXT -> null
+                    e.properties[PropertyKeys.TEXT] == sampleEmail -> ContentSlots.SLOT_EMAIL
+                    e.properties[PropertyKeys.TEXT] == samplePhone -> ContentSlots.SLOT_PHONE
+                    else -> null
+                } ?: continue
+                s = s.copy(elements = ElementTree.update(s.elements, e.id) { it.copy(properties = it.properties + (ContentSlots.SLOT_KEY to tag)) })
+            }
             val startsWithTitleBar = template.screens.getOrNull(i)?.presetIds?.firstOrNull() == "win_title_bar"
             if (!startsWithTitleBar || s.elements.isEmpty()) s
             else s.copy(elements = s.elements.mapIndexed { j, e -> if (j == 0) withTitle(e, name) else e })
