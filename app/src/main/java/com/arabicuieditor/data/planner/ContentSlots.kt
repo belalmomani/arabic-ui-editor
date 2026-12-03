@@ -96,17 +96,17 @@ object ContentSlots {
         }
 
     /** الخانات الموجودة فعلًا بالترتيب (شاشة بعد شاشة). المشاريع القديمة بلا وسم تعطي قائمة عامة نصًا وصورًا. */
-    fun extract(project: Project): List<ContentSlot> = buildList {
+    fun extract(project: Project, max: Int = MAX_SLOTS): List<ContentSlot> = buildList {
         for (s in project.screens) {
             for (e in ElementTree.flatten(s.elements)) {
-                if (size >= MAX_SLOTS) return@buildList
+                if (size >= max) return@buildList
                 val kind = kindOf(e) ?: continue
                 add(ContentSlot(e.id, s.id, s.name, kind, if (kind == SlotKind.IMAGE) "" else e.properties[PropertyKeys.TEXT].orEmpty()))
             }
         }
     }
 
-    private fun kindOf(e: UiElement): SlotKind? = when {
+    internal fun kindOf(e: UiElement): SlotKind? = when {
         e.type == ElementTypes.IMAGE -> SlotKind.IMAGE
         e.type == ElementTypes.TEXT && e.properties[PropertyKeys.TEXT].orEmpty().isNotBlank() ->
             when (e.properties[SLOT_KEY]) {
@@ -125,7 +125,7 @@ object ContentSlots {
      */
     fun apply(project: Project, values: Map<String, String>): Project {
         if (values.isEmpty()) return project
-        val kinds = extract(project).associate { it.elementId to it.kind }
+        val kinds = extract(project, Int.MAX_VALUE).associate { it.elementId to it.kind }
         var changed = false
         val screens = project.screens.map { s ->
             var elements = s.elements

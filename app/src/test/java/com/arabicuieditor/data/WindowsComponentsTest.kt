@@ -67,7 +67,7 @@ class WindowsComponentsTest {
             "win_chat_contacts", "win_chat_header", "win_chat_messages", "win_chat_composer", "win_chat_workspace",
             "win_cal_header", "win_cal_grid", "win_cal_agenda", "win_cal_workspace",
             "win_invoice_header", "win_invoice_items", "win_invoice_footer", "win_invoice_workspace",
-            "win_kanban_column", "win_kanban_board", "win_kanban_workspace")) {
+            "win_kanban_column", "win_kanban_board", "win_kanban_workspace", "win_contact_card")) {
             val p = presets.first { it.id == id }
             val built = p.build { "نص" }
             val screen = UiScreen(newId(), "ش", 1280f, 720f, elements = built)

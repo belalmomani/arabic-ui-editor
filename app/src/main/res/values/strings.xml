@@ -835,6 +835,13 @@
     <string name="fill_pick_image">اختيار صورة</string>
     <string name="fill_image_done">تمت إضافة الصورة</string>
     <string name="fill_image_failed">تعذّر استيراد الصورة</string>
+    <string name="fill_page_title">الصفحة %1$d من %2$d — %3$s</string>
+    <string name="fill_page_intro">أضف ما تريد لهذه الصفحة أو تخطَّها. كل شيء اختياري.</string>
+    <string name="fill_section_texts">النصوص</string>
+    <string name="fill_section_images">الصور</string>
+    <string name="fill_section_contact">البريد والتواصل</string>
+    <string name="fill_page_next">حفظ والصفحة التالية</string>
+    <string name="fill_page_skip">تخطي هذه الصفحة</string>
     <string name="fill_empty">لا توجد حقول في هذا القسم</string>
     <string name="fill_image_n">صورة %1$d (%2$s)</string>
     <string name="aik_title">مفتاح الذكاء الاصطناعي (اختياري)</string>
@@ -1154,6 +1161,8 @@
     <string name="wn_p_tabs">تبويبات</string>
     <string name="wn_p_table">جدول بيانات</string>
     <string name="wn_p_dialog">نافذة منبثقة</string>
+    <string name="wn_p_contact_card">بطاقة التواصل</string>
+    <string name="wn_contact_title">الدعم الفني</string>
     <string name="wn_p_login">تسجيل دخول</string>
     <string name="wn_p_settings">صفحة إعدادات</string>
     <string name="wn_p_dashboard">لوحة تحكم</string>

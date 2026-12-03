@@ -256,7 +256,7 @@ fun ProjectsScreen(
 
     if (showPlanner) when (platform) {
         Platforms.WINDOWS -> WindowsPlannerDialog(
-            onCreate = { id, name, primary -> viewModel.createWindowsPlanned(id, name, primary, tech, onCreated = onOpenProject) },
+            onCreate = { id, name, primary -> viewModel.createWindowsPlanned(id, name, primary, tech, onCreated = onOpenFill) },
             onDismiss = { showPlanner = false }
         )
         Platforms.BOTH -> PlannerDialog(

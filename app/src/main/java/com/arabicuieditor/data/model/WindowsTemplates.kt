@@ -14,7 +14,7 @@ object WindowsTemplates {
         ),
         AppTemplate(
             "tpl_win_login", R.string.tpl_win_login, R.string.tpl_win_login_d, TemplateCategory.LOGIN,
-            listOf(TemplateScreen(R.string.ts_win_login, listOf("win_title_bar", "win_login")))
+            listOf(TemplateScreen(R.string.ts_win_login, listOf("win_title_bar", "win_login", "win_contact_card")))
         ),
         AppTemplate(
             "tpl_win_settings", R.string.tpl_win_settings, R.string.tpl_win_settings_d, TemplateCategory.ADMIN,
@@ -64,7 +64,7 @@ object WindowsTemplates {
         AppTemplate(
             "tpl_win_admin_app", R.string.tpl_win_admin_app, R.string.tpl_win_admin_app_d, TemplateCategory.ADMIN,
             listOf(
-                TemplateScreen(R.string.ts_win_login, listOf("win_title_bar", "win_login"), listOf(TemplateLink(1, 1, childIndex = 5))),
+                TemplateScreen(R.string.ts_win_login, listOf("win_title_bar", "win_login", "win_contact_card"), listOf(TemplateLink(1, 1, childIndex = 5))),
                 TemplateScreen(R.string.ts_win_dashboard, listOf("win_title_bar", "win_toolbar", "win_dashboard"), listOf(TemplateLink(1, 2, childIndex = 0))),
                 TemplateScreen(R.string.ts_win_settings, listOf("win_title_bar", "win_toolbar", "win_tabs", "win_settings"), listOf(TemplateLink(1, 1, childIndex = 0)))
             )

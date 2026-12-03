@@ -9,6 +9,8 @@ import com.arabicuieditor.ArabicUiEditorApp
 import com.arabicuieditor.data.model.Project
 import com.arabicuieditor.data.planner.ContentSlot
 import com.arabicuieditor.data.planner.ContentSlots
+import com.arabicuieditor.data.planner.PageContent
+import com.arabicuieditor.data.planner.PageSlots
 import com.arabicuieditor.data.planner.SetupStore
 import com.arabicuieditor.data.storage.ImageImporter
 import kotlinx.coroutines.Dispatchers
@@ -25,6 +27,11 @@ class FillViewModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
 
     private val _slots = MutableStateFlow<List<ContentSlot>>(emptyList())
     val slots: StateFlow<List<ContentSlot>> = _slots.asStateFlow()
+    /** مشاريع ويندوز والمشتركة: محتوى كل صفحة على حدة؛ فارغة لمشاريع Android. */
+    private val _pages = MutableStateFlow<List<PageContent>>(emptyList())
+    val pages: StateFlow<List<PageContent>> = _pages.asStateFlow()
+    private val _byPage = MutableStateFlow(false)
+    val byPage: StateFlow<Boolean> = _byPage.asStateFlow()
     private val _loaded = MutableStateFlow(false)
     val loaded: StateFlow<Boolean> = _loaded.asStateFlow()
     /** معرّفات الصور المضافة في هذه الجلسة (لإظهار علامة تمّ). */
@@ -37,6 +44,10 @@ class FillViewModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
         viewModelScope.launch {
             val p = withContext(Dispatchers.IO) { repository.load(projectId) }
             _slots.value = p?.let { ContentSlots.extract(it) }.orEmpty()
+            if (p != null && p.platform != com.arabicuieditor.data.model.Platforms.ANDROID) {
+                _pages.value = PageSlots.extract(p)
+                _byPage.value = true
+            }
             _loaded.value = true
         }
     }

@@ -185,6 +185,8 @@ class ProjectsViewModel(app: Application) : AndroidViewModel(app) {
                         )
                     )
                 }
+                // يبدأ معالج المحتوى الاختياري (الصفحة 1، 2، …) بدل فتح المحرر مباشرة.
+                com.arabicuieditor.data.planner.SetupStore.add(app, project.id)
                 reload()
                 onCreated(project.id)
             } catch (e: Exception) {

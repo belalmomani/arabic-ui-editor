@@ -677,6 +677,20 @@ internal object WindowsComponents {
             )
         },
 
+        // بطاقة تواصل اختيارية: البريد والهاتف موسومان لتعبئتهما من معالج الصفحات.
+        P.preset("win_contact_card", R.string.wn_p_contact_card, PresetCategory.WINDOWS) { t ->
+            fun slot(e: UiElement, kind: String) =
+                e.copy(properties = e.properties + (com.arabicuieditor.data.planner.ContentSlots.SLOT_KEY to kind))
+            P.column(
+                P.fixed(380f), 150f, spacing = 6, padding = 16, type = ElementTypes.CARD,
+                children = listOf(
+                    P.text(t(R.string.wn_contact_title), P.fill(), 28f, 16, bold = true),
+                    slot(P.text(t(R.string.pc_profile_email), P.fill(), 24f, 13, color = P.MUTED), com.arabicuieditor.data.planner.ContentSlots.SLOT_EMAIL),
+                    slot(P.text(t(R.string.fill_phone_sample), P.fill(), 24f, 13, color = P.MUTED), com.arabicuieditor.data.planner.ContentSlots.SLOT_PHONE)
+                )
+            )
+        },
+
         P.preset("win_settings", R.string.wn_p_settings, PresetCategory.WINDOWS) { t ->
             P.column(
                 P.fill(), 300f, spacing = 8, padding = 16,

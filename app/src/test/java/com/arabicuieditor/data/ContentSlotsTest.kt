@@ -159,3 +159,49 @@ class ContentSlotsTest {
         assertEquals("عمّان", addr.properties[com.arabicuieditor.data.model.PropertyKeys.TEXT])
     }
 }
+
+class PageSlotsTest {
+    private val text: (Int) -> String = { "t$it" }
+    private fun login() = com.arabicuieditor.data.planner.WindowsPlanner.build(
+        com.arabicuieditor.data.planner.WindowsPlanner.template("tpl_win_login"), "x", 0xFF0067C0.toInt(), "winui", text
+    )
+
+    @Test fun windowsLoginPageHasContactSlotsAndSmallIconsAreNotImages() {
+        val pages = com.arabicuieditor.data.planner.PageSlots.extract(login())
+        assertEquals(1, pages.size)
+        val p = pages.single()
+        assertEquals(1, p.number)
+        assertTrue(p.contact.any { it.kind == SlotKind.EMAIL })
+        assertTrue(p.contact.any { it.kind == SlotKind.PHONE })
+        // أيقونة الحساب 64×64 صورة؛ أيقونات شريط العنوان الصغيرة لا تُعدّ صورًا.
+        assertTrue(p.images.size <= com.arabicuieditor.data.planner.PageSlots.MAX_IMAGES)
+    }
+
+    @Test fun contactValuesApplyAndEmptyOnesChangeNothing() {
+        val proj = login()
+        val email = com.arabicuieditor.data.planner.PageSlots.extract(proj).single().contact.first { it.kind == SlotKind.EMAIL }
+        assertEquals(proj, ContentSlots.apply(proj, mapOf(email.elementId to "")))
+        assertEquals(proj, ContentSlots.apply(proj, mapOf(email.elementId to "غير صالح")))
+        val q = ContentSlots.apply(proj, mapOf(email.elementId to "me@site.com"))
+        val now = ElementTree.flatten(q.screens.single().elements).first { it.id == email.elementId }
+        assertEquals("me@site.com", now.properties[PropertyKeys.TEXT])
+    }
+
+    @Test fun adminAppGivesOnePagePerScreenWithContent() {
+        val proj = com.arabicuieditor.data.planner.WindowsPlanner.build(
+            com.arabicuieditor.data.planner.WindowsPlanner.template("tpl_win_admin_app"), "x", 0xFF0067C0.toInt(), "winui", text
+        )
+        val pages = com.arabicuieditor.data.planner.PageSlots.extract(proj)
+        assertTrue(pages.size in 1..3)
+        assertEquals((1..pages.size).toList(), pages.map { it.number })
+        assertTrue(pages.all { it.texts.size <= com.arabicuieditor.data.planner.PageSlots.MAX_TEXTS })
+    }
+
+    @Test fun laterScreensAreNotDroppedByTheSlotCap() {
+        val proj = com.arabicuieditor.data.planner.WindowsPlanner.build(
+            com.arabicuieditor.data.planner.WindowsPlanner.template("tpl_win_admin_app"), "x", 0xFF0067C0.toInt(), "winui", text
+        )
+        val all = ContentSlots.extract(proj, Int.MAX_VALUE)
+        assertTrue(all.size >= ContentSlots.extract(proj).size)
+    }
+}

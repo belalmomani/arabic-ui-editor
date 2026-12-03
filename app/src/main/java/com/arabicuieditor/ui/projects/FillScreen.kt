@@ -51,6 +51,9 @@ fun FillScreen(
     val done by viewModel.doneImages.collectAsState()
     val imageError by viewModel.imageError.collectAsState()
 
+    val byPage by viewModel.byPage.collectAsState()
+    val pages by viewModel.pages.collectAsState()
+
     val stages = remember(slots) {
         buildList {
             if (slots.any { it.kind in CONTACT_KINDS }) add(Stage.CONTACT)
@@ -80,6 +83,17 @@ fun FillScreen(
             val stage = stages.getOrNull(index)
             if (!loaded) {
                 Text("…")
+            } else if (byPage) {
+                PageWizard(
+                    pages = pages, index = index, values = values, done = done, imageError = imageError,
+                    onPick = { id -> pickTarget = id; picker.launch("image/*") },
+                    onSave = { page ->
+                        val mine = page.all.associate { it.elementId to values[it.elementId].orEmpty() }
+                        viewModel.save(mine.filter { (id, v) -> v.isNotBlank() && ContentSlots.isValid(kindOf(page.all, id), v) })
+                    },
+                    onNext = { if (index >= pages.lastIndex) goEditor() else index++ },
+                    modifier = Modifier.weight(1f)
+                )
             } else if (stage == null) {
                 Text(stringResource(R.string.fill_empty))
             } else {
@@ -163,4 +177,69 @@ private fun FieldRow(s: ContentSlot, values: MutableMap<String, String>, label: 
         singleLine = s.kind != SlotKind.TEXT && s.kind != SlotKind.ADDRESS,
         modifier = Modifier.fillMaxWidth()
     )
+}
+
+/** معالج «الصفحة n من N»: كل صفحة فيها ما يحويه قالبها فقط، وكل الحقول اختيارية. */
+@Composable
+private fun PageWizard(
+    pages: List<com.arabicuieditor.data.planner.PageContent>,
+    index: Int,
+    values: MutableMap<String, String>,
+    done: Set<String>,
+    imageError: Boolean,
+    onPick: (String) -> Unit,
+    onSave: (com.arabicuieditor.data.planner.PageContent) -> Unit,
+    onNext: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val page = pages.getOrNull(index)
+    if (page == null) {
+        Text(stringResource(R.string.fill_empty), modifier = modifier)
+        return
+    }
+    val last = index == pages.lastIndex
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        Text(
+            stringResource(R.string.fill_page_title, page.number, pages.size, page.screenName),
+            style = MaterialTheme.typography.titleMedium
+        )
+        Text(stringResource(R.string.fill_page_intro), style = MaterialTheme.typography.bodySmall)
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+            if (page.contact.isNotEmpty()) {
+                Text(stringResource(R.string.fill_section_contact), style = MaterialTheme.typography.labelLarge)
+                page.contact.forEach { s ->
+                    FieldRow(s, values, label = stringResource(when (s.kind) {
+                        SlotKind.EMAIL -> R.string.fill_email
+                        SlotKind.WHATSAPP -> R.string.fill_whatsapp
+                        SlotKind.ADDRESS -> R.string.fill_address
+                        else -> R.string.fill_phone
+                    }))
+                }
+            }
+            if (page.texts.isNotEmpty()) {
+                Text(stringResource(R.string.fill_section_texts), style = MaterialTheme.typography.labelLarge)
+                page.texts.forEach { s -> FieldRow(s, values, label = s.current.take(30)) }
+            }
+            if (page.images.isNotEmpty()) {
+                Text(stringResource(R.string.fill_section_images), style = MaterialTheme.typography.labelLarge)
+                page.images.forEachIndexed { i, s ->
+                    AppOutlinedButton(
+                        onClick = { onPick(s.elementId) },
+                        modifier = Modifier.fillMaxWidth().testTag("fill_page_image_$i")
+                    ) {
+                        Text(stringResource(R.string.fill_image_n, i + 1, page.screenName) + " — " +
+                            stringResource(if (s.elementId in done) R.string.fill_image_done else R.string.fill_pick_image))
+                    }
+                }
+            }
+            if (imageError) Text(stringResource(R.string.fill_image_failed), color = MaterialTheme.colorScheme.error)
+        }
+        AppButton(
+            onClick = { onSave(page); onNext() },
+            modifier = Modifier.fillMaxWidth().testTag("fill_page_save")
+        ) { Text(stringResource(if (last) R.string.fill_finish else R.string.fill_page_next)) }
+        AppOutlinedButton(onClick = onNext, modifier = Modifier.fillMaxWidth().testTag("fill_page_skip")) {
+            Text(stringResource(R.string.fill_page_skip))
+        }
+    }
 }
