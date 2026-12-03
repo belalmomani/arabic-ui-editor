@@ -23,7 +23,12 @@ data class ContentSlot(
     val screenName: String,
     val kind: SlotKind,
     /** النص الحالي (أو فارغ للصورة). */
-    val current: String
+    val current: String,
+    /** موضع العنصر في الصفحة (PLACE_*) لشرحه للمستخدم؛ يُحسب من التخطيط الفعلي. */
+    val place: Int = ContentSlots.PLACE_MIDDLE,
+    val fontSize: Int = 14,
+    val w: Int = 0,
+    val h: Int = 0
 )
 
 object ContentSlots {
@@ -34,6 +39,22 @@ object ContentSlots {
     const val SLOT_WHATSAPP = "whatsapp"
     const val SLOT_ADDRESS = "address"
     const val MAX_SLOTS = 150
+    const val PLACE_BAR = 0      // الشريط العلوي (عنوان النافذة/القوائم)
+    const val PLACE_TOP = 1
+    const val PLACE_MIDDLE = 2
+    const val PLACE_BOTTOM = 3
+    const val PLACE_END = 4      // آخر الصفحة (شريط سفلي)
+
+    internal fun placeOf(centerY: Float, screenHeight: Float): Int {
+        val r = if (screenHeight <= 0f) 0.5f else centerY / screenHeight
+        return when {
+            r < 0.08f -> PLACE_BAR
+            r < 0.35f -> PLACE_TOP
+            r < 0.70f -> PLACE_MIDDLE
+            r < 0.92f -> PLACE_BOTTOM
+            else -> PLACE_END
+        }
+    }
 
     private val EMAIL = Regex("^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")
     private val PHONE = Regex("^\\+?[0-9٠-٩][0-9٠-٩\\s-]{5,18}$")
@@ -96,15 +117,25 @@ object ContentSlots {
         }
 
     /** الخانات الموجودة فعلًا بالترتيب (شاشة بعد شاشة). المشاريع القديمة بلا وسم تعطي قائمة عامة نصًا وصورًا. */
-    fun extract(project: Project, max: Int = MAX_SLOTS): List<ContentSlot> = buildList {
+    fun extract(project: Project, max: Int = MAX_SLOTS, withPlace: Boolean = true): List<ContentSlot> = buildList {
         for (s in project.screens) {
+            val frames = if (withPlace && s.elements.isNotEmpty()) com.arabicuieditor.ui.editor.canvas.LayoutEngine.layout(s).frames else emptyMap()
             for (e in ElementTree.flatten(s.elements)) {
                 if (size >= max) return@buildList
                 val kind = kindOf(e) ?: continue
-                add(ContentSlot(e.id, s.id, s.name, kind, if (kind == SlotKind.IMAGE) "" else e.properties[PropertyKeys.TEXT].orEmpty()))
+                add(slotOf(e, s, kind, frames[e.id]))
             }
         }
     }
+
+    internal fun slotOf(e: UiElement, s: UiScreen, kind: SlotKind, f: com.arabicuieditor.ui.editor.canvas.DesignRect?): ContentSlot =
+        ContentSlot(
+            e.id, s.id, s.name, kind,
+            if (kind == SlotKind.IMAGE) "" else e.properties[PropertyKeys.TEXT].orEmpty(),
+            place = if (f != null) placeOf(f.y + f.h / 2f, s.height) else PLACE_MIDDLE,
+            fontSize = e.properties[PropertyKeys.FONT_SIZE]?.toIntOrNull() ?: 14,
+            w = f?.w?.toInt() ?: 0, h = f?.h?.toInt() ?: 0
+        )
 
     internal fun kindOf(e: UiElement): SlotKind? = when {
         e.type == ElementTypes.IMAGE -> SlotKind.IMAGE
@@ -125,7 +156,7 @@ object ContentSlots {
      */
     fun apply(project: Project, values: Map<String, String>): Project {
         if (values.isEmpty()) return project
-        val kinds = extract(project, Int.MAX_VALUE).associate { it.elementId to it.kind }
+        val kinds = extract(project, Int.MAX_VALUE, withPlace = false).associate { it.elementId to it.kind }
         var changed = false
         val screens = project.screens.map { s ->
             var elements = s.elements

@@ -35,10 +35,11 @@ object PageSlots {
             val texts = ArrayList<Pair<Int, ContentSlot>>()
             val images = ArrayList<ContentSlot>()
             val seen = HashSet<String>()
+            val frames = if (s.elements.isNotEmpty()) com.arabicuieditor.ui.editor.canvas.LayoutEngine.layout(s).frames else emptyMap()
             for (e in ElementTree.flatten(s.elements)) {
                 val kind = ContentSlots.kindOf(e) ?: continue
                 val cur = if (kind == SlotKind.IMAGE) "" else e.properties[PropertyKeys.TEXT].orEmpty()
-                val slot = ContentSlot(e.id, s.id, s.name, kind, cur)
+                val slot = ContentSlots.slotOf(e, s, kind, frames[e.id])
                 when (kind) {
                     SlotKind.IMAGE -> {
                         val w = e.layout.width

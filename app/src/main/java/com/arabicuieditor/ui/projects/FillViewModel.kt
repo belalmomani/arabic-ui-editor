@@ -77,6 +77,19 @@ class FillViewModel(app: Application, saved: SavedStateHandle) : AndroidViewMode
         }
     }
 
+    /** صورة جاهزة من التطبيق نفسه (ملصق): تُطبَّق باسم ملفها دون نسخ من الجهاز. */
+    fun applyBuiltInImage(elementId: String, fileName: String) {
+        viewModelScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                val p = repository.load(projectId) ?: return@withContext false
+                val q = ContentSlots.apply(p, mapOf(elementId to fileName))
+                if (q != p) repository.save(q)
+                q != p
+            }
+            if (ok) _doneImages.value = _doneImages.value + elementId else _imageError.value = true
+        }
+    }
+
     fun clearImageError() { _imageError.value = false }
 
     /** ينهي الإعداد فلا يظهر الزر النابض بعد الآن. */

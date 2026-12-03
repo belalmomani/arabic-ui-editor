@@ -173,6 +173,10 @@ class PageSlotsTest {
         assertEquals(1, p.number)
         assertTrue(p.contact.any { it.kind == SlotKind.EMAIL })
         assertTrue(p.contact.any { it.kind == SlotKind.PHONE })
+        // موضع البريد محسوب من التخطيط الفعلي: ليس في الشريط العلوي، ولا يتجاوز مجال القيم المعرّفة.
+        val em = p.contact.first { it.kind == SlotKind.EMAIL }
+        assertTrue(em.place in ContentSlots.PLACE_TOP..ContentSlots.PLACE_END)
+        assertTrue(em.place != ContentSlots.PLACE_BAR)
         // أيقونة الحساب 64×64 صورة؛ أيقونات شريط العنوان الصغيرة لا تُعدّ صورًا.
         assertTrue(p.images.size <= com.arabicuieditor.data.planner.PageSlots.MAX_IMAGES)
     }
@@ -203,5 +207,19 @@ class PageSlotsTest {
         )
         val all = ContentSlots.extract(proj, Int.MAX_VALUE)
         assertTrue(all.size >= ContentSlots.extract(proj).size)
+    }
+
+    @Test fun builtInStickerNameIsAcceptedAsImage() {
+        val name = com.arabicuieditor.data.model.Stickers.packs.first().tiles.first().fileName
+        assertTrue(ContentSlots.isValid(SlotKind.IMAGE, name))
+        val proj = com.arabicuieditor.data.planner.WindowsPlanner.build(
+            com.arabicuieditor.data.planner.WindowsPlanner.template("tpl_win_login"), "x", 0xFF0067C0.toInt(), "winui", text
+        )
+        val img = com.arabicuieditor.data.planner.PageSlots.extract(proj).single().images
+        if (img.isNotEmpty()) {
+            val q = ContentSlots.apply(proj, mapOf(img.first().elementId to name))
+            val e = ElementTree.flatten(q.screens.single().elements).first { it.id == img.first().elementId }
+            assertEquals(name, e.properties[PropertyKeys.IMAGE_SRC])
+        }
     }
 }
